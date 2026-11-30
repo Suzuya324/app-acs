@@ -6,10 +6,13 @@
   import { app, responsavel } from '../lib/estado.svelte';
   import { ir } from '../lib/rotas.svelte';
 
+  /** Embutida na aba "Casas não visitadas" do Roteiro: só as que faltam, sem título. */
+  let { somenteFaltam = false }: { somenteFaltam?: boolean } = $props();
   const periodo = $derived(periodoDe(hojeISO(), app.config.diaInicioPeriodo));
   const resumo = $derived(casasDoMes(app.familias, app.visitas, periodo, app.config.ruas));
   const total = $derived(resumo.totalVisitadas + resumo.totalFaltam);
-  let aba = $state<'faltam' | 'visitadas'>('faltam');
+  let abaEscolhida = $state<'faltam' | 'visitadas'>('faltam');
+  const aba = $derived(somenteFaltam ? 'faltam' : abaEscolhida);
 
   function nota(c: CasaDoMes): string {
     if (c.dataVisita) return `visitada em ${formatarData(c.dataVisita)} · ${app.config.nomesDesfecho[c.desfecho!]}`;
@@ -18,17 +21,17 @@
   }
 </script>
 
-<h1>Casas de {periodo.rotulo}</h1>
+{#if !somenteFaltam}<h1>Casas de {periodo.rotulo}</h1>{/if}
 
 {#if total === 0}
   <p class="cartao">Ainda não há casas. Carregue a sua área em Ajustes.</p>
 {:else}
   <div class="resumo" role="group" aria-label="Resumo">
-    <button class="num faltam" class:ativo={aba === 'faltam'} aria-pressed={aba === 'faltam'} onclick={() => (aba = 'faltam')}>
+    <button class="num faltam" class:ativo={aba === 'faltam'} aria-pressed={aba === 'faltam'} onclick={() => (abaEscolhida = 'faltam')}>
       <strong>{resumo.totalFaltam}</strong>
       <span>faltam</span>
     </button>
-    <button class="num feitas" class:ativo={aba === 'visitadas'} aria-pressed={aba === 'visitadas'} onclick={() => (aba = 'visitadas')}>
+    <button class="num feitas" class:ativo={aba === 'visitadas'} aria-pressed={aba === 'visitadas'} onclick={() => (somenteFaltam ? ir('casas') : (abaEscolhida = 'visitadas'))}>
       <strong>{resumo.totalVisitadas}</strong>
       <span>já visitadas</span>
     </button>

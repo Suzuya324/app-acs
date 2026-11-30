@@ -1,6 +1,7 @@
 <script lang="ts">
   import AusenciaRapida from '../componentes/AusenciaRapida.svelte';
   import Icone from '../componentes/Icone.svelte';
+  import CasasDoMes from './CasasDoMes.svelte';
   import { formatarData, hojeISO } from '../lib/datas';
   import { casasDescansando, casasGraves, casasPausadas, DIAS_DESCANSO, DIAS_DESCANSO_GRAVE, emOrdemDeRua, maisImportantes, puladaHoje, roteiroDoDia } from '../lib/dia';
   import { app, contextoAcompanhamento, enderecoCurto, mostrarAviso, opcoesPainel, pularCasaHoje, responsavel } from '../lib/estado.svelte';
@@ -10,6 +11,7 @@
   const hoje = hojeISO();
   // Na versão básica, o roteiro já vem com as casas que faltam visitar no mês.
   let comMeta = $state(!!app.config.versaoBasica);
+  let aba = $state<'hoje' | 'faltam'>('hoje');
   const faltam = $derived(new Set(calcularPainel(app.familias, app.visitas, hoje, app.config.metaMensal, opcoesPainel()).naoVisitadas.map((f) => f.id)));
   const todas = $derived(
     roteiroDoDia(app.familias, app.revisitas, { ...contextoAcompanhamento(), casos: app.casos }, comMeta ? faltam : new Set()),
@@ -44,7 +46,15 @@
 
 <button class="botao secundario pequeno voltar" onclick={() => voltar('')}><Icone nome="voltar" /> Voltar</button>
 
-<h1>Roteiro de hoje</h1>
+<h1>Roteiro</h1>
+<div class="abas-roteiro" role="tablist" aria-label="Roteiro">
+  <button role="tab" aria-selected={aba === 'hoje'} class:ativa={aba === 'hoje'} onclick={() => (aba = 'hoje')}>Roteiro de hoje</button>
+  <button role="tab" aria-selected={aba === 'faltam'} class:ativa={aba === 'faltam'} onclick={() => (aba = 'faltam')}>Casas não visitadas</button>
+</div>
+
+{#if aba === 'faltam'}
+  <CasasDoMes somenteFaltam />
+{:else}
 <p class="suave">
   {formatarData(hoje)} · <strong>{casas.length}</strong> {casas.length === 1 ? 'casa' : 'casas'}{importantes ? `, ${importantes} mais importantes (em vermelho)` : ''}.
   Quem teve VD ou “ninguém em casa” há menos de {diasDescanso} dias fica de fora (a casa descansa). Junta: caso urgente, nível A/B vencido, revisita, consulta que passou ou é amanhã, caso parado, quem está sumido e as casas que nunca tiveram VD (na lista curta, 1 vaga em cada 3 é delas, mesmo no nível C). Em ordem de rua.
@@ -148,8 +158,29 @@
     {/each}
   </ul>
 {/each}
+{/if}
 
 <style>
+  .abas-roteiro {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin: 4px 0 14px;
+  }
+  .abas-roteiro button {
+    min-height: 48px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    border: 2px solid var(--borda);
+    background: var(--cartao);
+    color: var(--texto);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .abas-roteiro button.ativa {
+    border-color: var(--primaria);
+    background: var(--primaria-clara);
+  }
   .descanso {
     margin: 8px 0;
     padding: 8px 12px;
