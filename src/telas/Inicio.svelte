@@ -192,6 +192,13 @@
   <button class="link-simples ver-mais" onclick={() => ir('painel')}>{painel.faltam > 0 && painel.atual ? 'Ver o plano para fechar a meta e o gráfico ›' : 'Ver gráfico e meses anteriores ›'}</button>
 </section>
 
+{#if basica && app.familias.length > 0}
+  <button class="item-link pendencias" onclick={() => ir('casas')}>
+    <span><strong>Casas do mês</strong><br /><span class="suave pequeno">já visitadas e as que faltam, rua por rua</span></span>
+    <span class="num-pend">{painel.naoVisitadas.length}</span>
+  </button>
+{/if}
+
 <button class="botao largo grande" onclick={() => ir('busca')}>
   <Icone nome="mais" /> Nova visita
 </button>
@@ -348,10 +355,12 @@
   </ul>
 </section>
 
+{#if !basica}
 <button class="item-link planejar" onclick={() => ir('equipe-numeros')}>
   <span><strong>Equipe em números</strong><br /><span class="suave pequeno">VDs junto com a técnica, enfermeira, Dra. e APA, e quem foi</span></span>
   <Icone nome="estrela" />
 </button>
+{/if}
 
 <button class="item-link planejar" onclick={() => ir('mapa')}>
   <span><strong>Mapa da área</strong><br /><span class="suave pequeno">todas as casas, coloridas pela situação no mês</span></span>
