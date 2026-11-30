@@ -1,6 +1,7 @@
 <script lang="ts">
   // Trazer VDs de um texto colado ou de um arquivo .txt (ex.: lista de visitas copiada da administração do SBCD).
   import Icone from '../componentes/Icone.svelte';
+  import { ACEITA_TXT_CSV, AVISO_SO_TXT_CSV, ehTxtOuCsv } from '../lib/arquivo';
   import { formatarData } from '../lib/datas';
   import { app, enderecoCurto, mostrarAviso, trazerVdsDoTexto } from '../lib/estado.svelte';
   import { decodificar } from '../lib/importar-csv';
@@ -19,6 +20,10 @@
     const arq = input.files?.[0];
     input.value = '';
     if (!arq) return;
+    if (!ehTxtOuCsv(arq)) {
+      mostrarAviso(AVISO_SO_TXT_CSV, 5000);
+      return;
+    }
     texto = decodificar(new Uint8Array(await arq.arrayBuffer()));
     conferir();
   }
@@ -48,7 +53,7 @@
 
 <h1>Trazer VDs de um texto</h1>
 <p class="suave">
-  Copie a lista das suas visitas (por exemplo, da administração do SBCD) e cole aqui, ou escolha um arquivo .txt. O app
+  Copie a lista das suas visitas (por exemplo, da administração do SBCD) e cole aqui, ou escolha um arquivo .txt ou .csv. O app
   procura em cada linha a data, a casa (prontuário, nome de alguém da casa ou rua e número), o desfecho e o motivo.
   Nada é salvo antes de você conferir.
 </p>
@@ -67,8 +72,8 @@
 <div class="botoes">
   <button class="botao" disabled={!texto.trim()} onclick={conferir}>Conferir</button>
   <label class="botao secundario arquivo">
-    Escolher arquivo .txt
-    <input type="file" accept=".txt,.csv,text/plain" onchange={lerArquivo} />
+    Escolher arquivo (.txt ou .csv)
+    <input type="file" accept={ACEITA_TXT_CSV} onchange={lerArquivo} />
   </label>
 </div>
 

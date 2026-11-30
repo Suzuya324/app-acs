@@ -156,7 +156,7 @@
     </label>
     <label class="escolha">
       <input type="radio" bind:group={origem} value="vazio" />
-      <span><strong>Vazio, para carregar a minha área</strong><br /><span class="suave pequeno">Depois, em Ajustes: “Atualizar cadastro pelo SBCD” ou “Importar minha área (CSV)”.</span></span>
+      <span><strong>Vazio, para carregar a minha área</strong><br /><span class="suave pequeno">Depois, em Ajustes: “Atualizar cadastro pelo SBCD” ou “Importar minha área (TXT ou CSV)”.</span></span>
     </label>
   </section>
   <div class="linha-botoes">

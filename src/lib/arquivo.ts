@@ -30,3 +30,16 @@ export async function entregarArquivo(
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   return true;
 }
+
+/** Tipos aceitos nas importações de área e de VDs: só texto (.txt) ou planilha (.csv). */
+export const ACEITA_TXT_CSV = '.txt,.csv,text/plain,text/csv';
+
+/** O arquivo é .txt ou .csv? (pelo nome; se vier sem extensão, pelo tipo). */
+export function ehTxtOuCsv(arquivo: { name: string; type?: string }): boolean {
+  const nome = arquivo.name.toLowerCase().trim();
+  if (/\.(txt|csv)$/.test(nome)) return true;
+  if (/\.[a-z0-9]{1,5}$/.test(nome)) return false;
+  return /^text\/(plain|csv)/.test(arquivo.type ?? '');
+}
+
+export const AVISO_SO_TXT_CSV = 'Esse arquivo não serve. Escolha um arquivo .txt ou .csv.';
