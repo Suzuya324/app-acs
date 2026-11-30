@@ -46,6 +46,7 @@
   import Relatorio from './telas/Relatorio.svelte';
   import Pendencias from './telas/Pendencias.svelte';
   import Roteiro from './telas/Roteiro.svelte';
+  import CasasDoMes from './telas/CasasDoMes.svelte';
   import Familia from './telas/Familia.svelte';
   import Fila from './telas/Fila.svelte';
   import Inicio from './telas/Inicio.svelte';
@@ -86,11 +87,12 @@
     { tela: 'fila', caminho: 'fila', rotulo: 'Fila', icone: 'fila' },
     { tela: 'ajustes', caminho: 'ajustes', rotulo: 'Ajustes', icone: 'engrenagem' },
   ];
-  /** Versão básica: só o essencial (meta, buscar, roteiro de hoje, VD e fila do Fast). */
+  /** Versão básica: só o essencial (meta, buscar, roteiro de hoje, casas visitadas e que faltam, VD e fila do Fast). */
   const ABAS_BASICA = [
     { tela: 'inicio', caminho: '', rotulo: 'Início', icone: 'casa' },
     { tela: 'busca', caminho: 'busca', rotulo: 'Buscar', icone: 'busca' },
     { tela: 'dia', caminho: 'dia', rotulo: 'Roteiro', icone: 'seta' },
+    { tela: 'casas', caminho: 'casas', rotulo: 'Casas', icone: 'pasta' },
     { tela: 'fila', caminho: 'fila', rotulo: 'Fila', icone: 'fila' },
     { tela: 'ajustes', caminho: 'ajustes', rotulo: 'Ajustes', icone: 'engrenagem' },
   ];
@@ -190,6 +192,8 @@
     <Relatorio />
   {:else if rota.tela === 'mapa'}
     <Mapa />
+  {:else if rota.tela === 'casas'}
+    <CasasDoMes />
   {:else if rota.tela === 'pessoa'}
     {#key `${rota.id}/${rota.sub}`}<Pessoa familiaId={rota.id} moradorId={rota.sub} />{/key}
   {:else if rota.tela === 'prioritarios'}

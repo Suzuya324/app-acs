@@ -24,7 +24,7 @@ a unidade, a micro ou as ruas da área (o repositório pode ser público).
   em outro endereço (`…/app-acs/basico/`), com outro nome e **outro banco de dados no aparelho** (`app-acs-basico`,
   ver `src/lib/edicao.ts`): os dois apps nunca se misturam, nem no mesmo celular. Montado do mesmo código com
   `vite build --mode basica` (o `npm run build` monta os dois). Só tem meta, buscar, roteiro de hoje com as casas
-  que faltam, VD com relato e fila do Fast. Cada colega tem o próprio PIN e os próprios dados, só no próprio
+  que faltam, aba "Casas" (casas já visitadas × que faltam no mês, por rua), VD com relato e fila do Fast. Cada colega tem o próprio PIN e os próprios dados, só no próprio
   aparelho; nada é compartilhado entre eles nem com o usuário (sem sincronização). Mudança no código comum chega
   aos dois apps na publicação.
   - **Sempre separado (pedido do usuário):** nunca juntar os dois apps, nunca mudar o banco (`app-acs` /
