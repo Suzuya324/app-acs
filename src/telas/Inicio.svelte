@@ -192,7 +192,7 @@
   <button class="link-simples ver-mais" onclick={() => ir('painel')}>{painel.faltam > 0 && painel.atual ? 'Ver o plano para fechar a meta e o gráfico ›' : 'Ver gráfico e meses anteriores ›'}</button>
 </section>
 
-{#if basica && app.familias.length > 0}
+{#if app.familias.length > 0}
   <button class="item-link pendencias" onclick={() => ir('casas')}>
     <span><strong>Casas do mês</strong><br /><span class="suave pequeno">já visitadas e as que faltam, rua por rua</span></span>
     <span class="num-pend">{painel.naoVisitadas.length}</span>
