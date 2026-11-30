@@ -1,7 +1,7 @@
 <script lang="ts">
   import modeloCsv from '../../exemplos/area-exemplo.csv?raw';
   import Icone from '../componentes/Icone.svelte';
-  import { entregarArquivo } from '../lib/arquivo';
+  import { ACEITA_TXT_CSV, AVISO_SO_TXT_CSV, ehTxtOuCsv, entregarArquivo } from '../lib/arquivo';
   import { hojeISO } from '../lib/datas';
   import { app, importarArea, mostrarAviso } from '../lib/estado.svelte';
   import { importarTexto } from '../lib/importar';
@@ -21,6 +21,10 @@
 
   async function lerArquivo(arquivo: File | undefined) {
     if (!arquivo) return;
+    if (!ehTxtOuCsv(arquivo)) {
+      mostrarAviso(AVISO_SO_TXT_CSV, 5000);
+      return;
+    }
     const bytes = new Uint8Array(await arquivo.arrayBuffer());
     analisar(decodificar(bytes));
   }
@@ -95,15 +99,15 @@ Acácias 12 FUNDOS (pront. 00.001)
 
   <section class="cartao">
     <details>
-      <summary>Ou importar um arquivo de planilha (CSV)</summary>
+      <summary>Ou importar um arquivo (.txt ou .csv)</summary>
       <ol class="passos">
         <li>Numa planilha, faça <strong>uma linha por morador</strong>, com as colunas:<br />
           <code>Casa · Rua · Numero · Complemento · Bairro · Prontuario · Nome · Sexo · Data de nascimento</code></li>
         <li><strong>Casa</strong> (opcional) junta a família: C001, C002… O primeiro de cada casa vira o responsável.</li>
         <li><strong>Sexo</strong>: M ou F. <strong>Data</strong>: dd/mm/aaaa.</li>
-        <li>Salve como <strong>CSV</strong> e escolha o arquivo abaixo.</li>
+        <li>Salve como <strong>CSV</strong> ou <strong>TXT</strong> (o conteúdo é o mesmo) e escolha o arquivo abaixo. Outros tipos não são aceitos.</li>
       </ol>
-      <input type="file" onchange={(e) => lerArquivo(e.currentTarget.files?.[0])} />
+      <input type="file" accept={ACEITA_TXT_CSV} onchange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; lerArquivo(f); }} />
       <button class="botao secundario largo espaco" onclick={baixarModelo}>Baixar planilha modelo (dados inventados)</button>
     </details>
   </section>

@@ -151,7 +151,7 @@
 {#if precisaImportar}
   <div class="cartao chamada">
     <strong>{app.config.usandoExemplo ? 'Você está usando dados de exemplo.' : 'Sua área ainda está vazia.'}</strong>
-    <span>Carregue a sua área para começar de verdade: pelo arquivo do SBCD ou por uma planilha (CSV).</span>
+    <span>Carregue a sua área para começar de verdade: pelo arquivo do SBCD ou por um arquivo .txt ou .csv.</span>
     <div class="atalhos">
       <button class="botao pequeno" onclick={() => ir('atualizar-cadastro')}>Arquivo do SBCD</button>
       <button class="botao secundario pequeno" onclick={() => ir('importar')}>Planilha (CSV)</button>
