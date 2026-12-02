@@ -196,7 +196,12 @@
   <button class="item-link pendencias" onclick={() => ir('casas')}>
     <span><strong>Casas do mês</strong><br /><span class="suave pequeno">já visitadas e as que faltam, rua por rua</span></span>
     <span class="num-pend">{painel.naoVisitadas.length}</span>
-  </button>
+  </button>  {#if !basica}
+    <button class="item-link pendencias" onclick={() => ir('plano')}>
+      <span><strong>Plano do mês</strong><br /><span class="suave pequeno">casas em trechos de um dia, o trecho de hoje e quantas por dia</span></span>
+      <Icone nome="seta" />
+    </button>
+  {/if}
 {/if}
 
 <button class="botao largo grande" onclick={() => ir('busca')}>
