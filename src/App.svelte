@@ -48,6 +48,7 @@
   import Roteiro from './telas/Roteiro.svelte';
   import CasasDoMes from './telas/CasasDoMes.svelte';
   import PlanoMes from './telas/PlanoMes.svelte';
+  import MapaGps from './telas/MapaGps.svelte';
   import Familia from './telas/Familia.svelte';
   import Fila from './telas/Fila.svelte';
   import Inicio from './telas/Inicio.svelte';
@@ -111,7 +112,7 @@
         ? 'fila'
         : ['importar', 'lixeira', 'como-usar', 'importar-grupos', 'importar-sv', 'atualizar-cadastro', 'exportar-visitas', 'importar-vds-texto'].includes(rota.tela)
         ? 'ajustes'
-        : ['pendencias', 'painel', 'roteiro', 'relatorio', 'minhas-vds', 'atencao', 'mapa', 'plano', 'prontuarios', 'numeros', 'dia', 'ordem-rua', 'agenda', 'sumidos', 'confirmar', 'gestantes', 'grupos', 'mudancas'].includes(rota.tela)
+        : ['pendencias', 'painel', 'roteiro', 'relatorio', 'minhas-vds', 'atencao', 'mapa', 'plano', 'mapa-gps', 'prontuarios', 'numeros', 'dia', 'ordem-rua', 'agenda', 'sumidos', 'confirmar', 'gestantes', 'grupos', 'mudancas'].includes(rota.tela)
           ? 'inicio'
           : rota.tela,
   );
@@ -197,6 +198,8 @@
     <CasasDoMes />
   {:else if rota.tela === 'plano'}
     <PlanoMes />
+  {:else if rota.tela === 'mapa-gps'}
+    {#key rota.id}<MapaGps foco={rota.id} />{/key}
   {:else if rota.tela === 'pessoa'}
     {#key `${rota.id}/${rota.sub}`}<Pessoa familiaId={rota.id} moradorId={rota.sub} />{/key}
   {:else if rota.tela === 'prioritarios'}

@@ -27,6 +27,10 @@
 
 <h1>Mapa da área</h1>
 <p class="suave">Cada quadrado é uma família, na ordem da rua. Cores de <strong>{periodo.rotulo}</strong>. Toque para abrir.</p>
+<button class="item-link gps" onclick={() => ir('mapa-gps')}>
+  <span><strong>Mapa pelo GPS</strong><br /><span class="suave pequeno">as casas onde elas ficam de verdade e o caminho de hoje</span></span>
+  <Icone nome="seta" />
+</button>
 
 <div class="legenda" role="group" aria-label="Legenda (toque para destacar)">
   {#each contagem as c (c.cor)}
@@ -188,5 +192,11 @@
     background: repeating-linear-gradient(45deg, var(--fundo), var(--fundo) 5px, var(--borda) 5px, var(--borda) 7px);
     color: var(--texto-suave);
     border: 2px dashed var(--borda);
+  }
+  .gps {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
   }
 </style>

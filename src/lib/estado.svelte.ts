@@ -2,6 +2,7 @@
 // Toda alteração é gravada criptografada no celular (ver cofre.ts).
 import { armazenamentoIndexedDB } from './armazenamento';
 import { criarDiaDeCampo } from './calendario';
+import { deveMarcarCasa } from './gps';
 import type { OpcoesPainel } from './meta';
 import { lerBackup } from './backup';
 import { Cofre, PinErrado, type Dados } from './cofre';
@@ -32,7 +33,7 @@ import { ORIGEM_TECNICA } from './tecnica';
 import { acharMesmaPessoa, etiquetaDoGrupo, gruposDasEtiquetas, idPrioritario, infoEtiqueta, juntarRepetidos, ligar, separarCoracao, type Prioritario, type PreviaPrioritarios } from './prioritarios';
 import { abrirSinc, ChavesSinc, cifrarSinc, criarArquivoConexao, ErroGitHub, GitHub, lerArquivoConexao, limparRepo, mesmoConteudo, type ConfigSinc } from './sinc';
 import { novoId } from './ids';
-import type { Alteracao, Caso, Config, Familia, Grupo, Morador, RascunhoVD, Revisita, SinaisVitais, Visita } from './tipos';
+import type { PontoGps, Alteracao, Caso, Config, Familia, Grupo, Morador, RascunhoVD, Revisita, SinaisVitais, Visita } from './tipos';
 
 export type Fase = 'carregando' | 'configurar' | 'trancado' | 'aberto' | 'erro';
 
@@ -1053,6 +1054,17 @@ export const salvarOrdemDaRua = (rua: string, ids: string[]) =>
     await gravar({ familias: app.familias });
   });
 
+/** Marca (ou apaga, com null) o local da casa no mapa, à mão, na ficha da família. */
+export const marcarLocalDaCasa = (familiaId: string, ponto: PontoGps | null) =>
+  comDesfazer(ponto ? 'Marcar local da casa' : 'Apagar local da casa', async () => {
+    const f = app.familias.find((x) => x.id === familiaId);
+    if (!f) return;
+    if (ponto) f.local = ponto;
+    else delete f.local;
+    f.atualizadoEm = agora();
+    await gravar({ familias: app.familias });
+  });
+
 /** Volta a ordem da rua para a pelo número da casa. */
 export const limparOrdemDaRua = (rua: string) =>
   comDesfazer('Ordem da rua', async () => {
@@ -1129,9 +1141,16 @@ function _salvarVisita(v: Omit<Visita, 'id'>, atualizacoes: AtualizacaoFicha[] =
   app.rascunho = null;
   aplicarRevisitas(id, v.familiaId, v.data, v.revisitasFeitas ?? [], []);
   aplicarAtualizacoesFicha(v.familiaId, v.data, atualizacoes);
+  // O GPS da VD marca o local da casa (se a casa ainda não tem, ou se este ponto é mais preciso).
+  const f = app.familias.find((x) => x.id === v.familiaId);
+  const marcouLocal = !!f && deveMarcarCasa(f.local, v.local);
+  if (f && marcouLocal) {
+    f.local = v.local;
+    f.atualizadoEm = agora();
+  }
   return gravar({
     visitas: app.visitas, rascunho: null, revisitas: app.revisitas, historico: app.historico,
-    ...(atualizacoes.length ? { familias: app.familias, prioritarios: app.prioritarios } : {}),
+    ...(atualizacoes.length || marcouLocal ? { familias: app.familias, prioritarios: app.prioritarios } : {}),
   });
 }
 

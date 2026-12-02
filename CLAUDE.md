@@ -54,6 +54,11 @@ O app guarda nomes, endereços e informações de saúde de pacientes (dados pro
   uma chave (fine-grained token) restrita a esse repositório. O GitHub nunca vê dados legíveis. A chave e a
   senha ficam só no aparelho, criptografadas com o PIN, e não entram em backup nem na nuvem. A CSP libera
   apenas `https://api.github.com` além do próprio app.
+- **Exceção (decisão do usuário, 02/12/2026): mapa das casas pelo GPS.** O ponto de cada casa (e o da VD) fica
+  só no aparelho, criptografado com o resto. Gravar o GPS nas VDs fica **desligado até o ACS ligar**. O desenho
+  das ruas por baixo do mapa vem do OpenStreetMap (só imagens, `img-src https://tile.openstreetmap.org`), também
+  **desligado por padrão**: quando ligado, o site só fica sabendo a região que está na tela; nenhum nome, endereço
+  ou dado de paciente sai do aparelho. Mostrar o crédito "© colaboradores do OpenStreetMap".
 - **Nunca colocar dados reais de pacientes no repositório**: nem no código, nem em testes, nem em
   exemplos, commits, issues ou prints. O repositório pode ser público (GitHub Pages gratuito exige isso).
   Usar sempre nomes e endereços **fictícios**. Colocar `*.csv` no `.gitignore` (exceto a pasta de
