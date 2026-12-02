@@ -37,6 +37,27 @@ describe('o que a frase pede', () => {
     expect(mot('Está bebendo muito.')).toBe('importante|R');
     expect(mot('Gestante sem pré-natal.')).toBe('urgente|R');
   });
+  it('acha mais casos sérios escritos do jeito do dia a dia', () => {
+    expect(mot('Relata dores muito fortes na perna esquerda.')).toBe('urgente|R');
+    expect(mot('Não consegue ficar em pé nem sentar sem apoio.')).toBe('urgente|R');
+    expect(mot('Gestante com dores fortes na barriga.')).toBe('urgente|R');
+    expect(mot('Fez biópsia e aguarda o resultado.')).toBe('importante|R');
+    expect(mot('Pegou pnemunia, tomou antibiótico.')).toBe('importante|R');
+    expect(mot('Filha com tosse há mais de 3 semanas.')).toBe('importante|R');
+    expect(mot('Já teve dois infartos.')).toBe('importante|R');
+    expect(mot('Estava sem usar o oxigênio na vistoria.')).toBe('importante|R');
+    expect(mot('Esposo usa fraldas geriátricas.')).toBe('importante|R');
+    expect(mot('Está com perda de memória.')).toBe('importante|R');
+    expect(mot('Infecção urinária há duas semanas.')).toBe('importante|R');
+    expect(mot('Está emagrecendo muito.')).toBe('importante|R');
+    expect(mot('Não recebe ninguém e está sem cuidado de higiene.')).toBe('importante|R');
+    expect(mot('Aguarda a cirurgia há mais de um ano.')).toBe('importante|R');
+  });
+  it('as palavras novas respeitam negação e melhora', () => {
+    expect(mot('A dor forte passou, está melhor.')).toBeNull();
+    expect(mot('Nega tosse há mais de 3 semanas.')).toBeNull();
+    expect(mot('Sem dores, sem queixas.')).toBeNull();
+  });
   it('não cai em armadilhas', () => {
     expect(mot('Risco de queda, orientada.')).toBeNull();
     expect(mot('Falta de ar melhorando com a bombinha.')).toBeNull();

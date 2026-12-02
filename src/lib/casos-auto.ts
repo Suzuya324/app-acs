@@ -42,9 +42,27 @@ const URGENTE: [RegExp, string][] = [
   [/\b(vacina\w* (atrasad\w*|em atraso|vencid\w*)|nao (vacinou|esta vacinad\w*)|fora da escola|parou de (ir|frequentar) (a )?escola)\b/, 'criança: vacina ou escola'],
   [/\b(internad[oa]|teve alta|recebeu alta|alta hospitalar|saiu do hospital|voltou do hospital)\b/, 'internação ou alta'],
   [/\b(urgente|urgencia|com urgencia|o quanto antes|avaliacao rapida|o mais rapido|piorou muito|esta pior|muito mal)\b/, 'pedido urgente'],
+  // Sinais fortes que costumam vir escritos de outro jeito no relato.
+  [/\b(nao consegue (ficar em pe|levantar|sentar|se mexer)|nao levanta (da cama|mais)|nao sai da cama|dor\w* (muito )?forte\w*|muita dor|dor (que )?(nao passa|piorando|piorou)|dor\w* insuportav\w*|(perna|pe|pes|pernas|barriga) muito inchad\w*|incha\w* (muito|demais))\b/, 'dor forte ou piora'],
+  [/\b(gestante|gravida)\b[^.;]*\b(dor\w* (forte|na barriga|intima)|contrac\w*|nao sente (o bebe|mexer)|incha\w*|pressao alta|dor de cabeca forte)\b/, 'gestante com sinal de alerta'],
+  // Importantes (não urgentes): investigar, acompanhar e levar para a equipe.
+  [/\b(nodulo|caroco|biopsia|tumor\w*|cancer|cancr\w*|quimio\w*|radioterap\w*|oncolog\w*|paliativ\w*)\b/, 'câncer ou investigação'],
+  [/\b(pneumonia|pnemonia|pnemunia|tosse (ha|a|faz) (mais de )?(2|3|duas|tres|\d+) semanas|tosse (ha|a|faz) mais de (15|quinze|\d{2}) dias|tosse com sangue|tuberculose)\b/, 'respiratório (pneumonia ou tosse longa)'],
+  [/\b(infart\w*|avc|derrame|arritmi\w*|coracao acelerad\w*|insuficiencia cardiaca|marcapasso)\b/, 'coração ou AVC'],
+  [/\b((sem usar|nao usa|nao esta usando|parou de usar) (o )?)?(oxigenio|o2|concentrador)\b/, 'uso de oxigênio'],
+  [/\b(fralda\w*|acamad\w*|domiciliad\w*|sonda\w*|gtt|gastrostomia|traqueo\w*|cadeirante|cadeira de rodas)\b/, 'acamado, fralda ou sonda'],
+  [/\b(perda de memoria|perca de memoria|esquecend\w*|esquecid\w*|alzh\w*|alzaimer|demencia)\b/, 'memória ou demência'],
+  [/\b(infeccao (de |na )?urin\w*|infeccao urinaria|dor\w* ao urinar|urina (escura|com sangue|com cheiro))\b/, 'infecção urinária'],
+  [/\b(emagrecendo (muito|bastante)|perdendo (muito )?peso|nao (esta )?(se )?alimentando)\b/, 'perda de peso ou sem comer'],
+  [/\b(nao recebe ninguem|sem (cuidado de )?higiene|mora sozinh\w*|vive sozinh\w*|sem familia)\b/, 'sozinho ou sem cuidado'],
+  [/\b(aguard\w*|esperando|na fila)\b[^.;]*\b(ha|a|faz) (mais de )?(um|1|dois|2|\d+) (ano|anos|meses)\b/, 'esperando há muito tempo'],
 ];
 /** O que é "urgente" só quando recente; os outros acima (álcool, vacina, escola…) são importantes, não urgentes. */
-const SO_IMPORTANTE = new Set(['álcool ou drogas', 'criança: vacina ou escola', 'internação ou alta']);
+const SO_IMPORTANTE = new Set([
+  'álcool ou drogas', 'criança: vacina ou escola', 'internação ou alta', 'câncer ou investigação',
+  'respiratório (pneumonia ou tosse longa)', 'coração ou AVC', 'uso de oxigênio', 'acamado, fralda ou sonda',
+  'memória ou demência', 'infecção urinária', 'perda de peso ou sem comer', 'sozinho ou sem cuidado', 'esperando há muito tempo',
+]);
 
 /** Para levar na reunião de equipe (médico, enfermagem, discutir o caso). */
 const REUNIAO = /\b(levar (para|pra|na) (a )?reuniao|reuniao de equipe|discutir (com a equipe|o caso|na reuniao)|passar (para|pra) a equipe|npv|(vd|visita|avaliacao) (medica|de enfermagem|da enfermagem|do medico|da medica|da enfermeira|do enfermeiro)|(pedir|solicitar) (vd|visita|avaliacao)|(medic[oa]|enfermeir[oa]|doutor[a]?|dra?) (precisa|tem que|deve) (ir|ver|visitar|avaliar)|(precisa|precisando) (de )?(vd|visita|avaliacao) (medica|da enfermagem|do medico)|(chamar|avisar) (o|a) (medic[oa]|enfermeir[oa])|precisa (de )?(medico|enfermeir[oa]) em casa|nao (consegue|pode|tem como) (ir|chegar) (ate )?(a|na) (ubs|unidade|posto)|sem acompanhante|sem transporte|receita vencid\w*|renovar (a )?receita|(cama|colchao) hospitalar|fralda\w*|curativo\w*|sonda|oxigenio (acabando|com problema)|caso (social|grave|complexo))\b/;
