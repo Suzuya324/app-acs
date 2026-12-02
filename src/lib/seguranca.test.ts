@@ -12,10 +12,12 @@ describe('segurança: o app não se conecta a outros endereços', () => {
     expect(regras['script-src']).toEqual(["'self'"]);
     expect(regras['form-action']).toEqual(["'none'"]);
     expect(regras['object-src']).toEqual(["'none'"]);
+    // Imagens de fora: só o desenho das ruas do mapa (OpenStreetMap), opcional.
+    expect(regras['img-src']).toEqual(["'self'", 'data:', 'https://tile.openstreetmap.org']);
   });
 
   it('nenhum endereço de fora escondido no código do app', () => {
-    const permitidos = /^https:\/\/(api\.github\.com|github\.com|docs\.github\.com|www\.w3\.org)/;
+    const permitidos = /^https:\/\/(api\.github\.com|github\.com|docs\.github\.com|www\.w3\.org|tile\.openstreetmap\.org)/;
     // Todos os arquivos do app, como texto (o próprio Vite lê; nada sai do computador).
     const arquivos = import.meta.glob(['/src/**/*.ts', '/src/**/*.svelte', '!/src/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
     expect(Object.keys(arquivos).length).toBeGreaterThan(20);

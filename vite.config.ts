@@ -11,7 +11,8 @@ export const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
+  // Exceção (decisão do usuário): o desenho das ruas do mapa (OpenStreetMap), só imagens, só quando o ACS liga.
+  "img-src 'self' data: https://tile.openstreetmap.org",
   "font-src 'self'",
   // Única exceção: a API do GitHub, para a sincronização (só vai uma cópia CRIPTOGRAFADA).
   "connect-src 'self' https://api.github.com",

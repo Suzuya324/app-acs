@@ -31,7 +31,8 @@
   import { contextoAcompanhamento, salvarCaso, type AtualizacaoFicha } from '../lib/estado.svelte';
   import { NOMES_GRUPO, TEMAS_ORIENTACAO, textoRevisitaFeita } from '../lib/rotulos';
   import { ir, voltar } from '../lib/rotas.svelte';
-  import type { Desfecho, RascunhoVD, SinaisVitais, Visita } from '../lib/tipos';
+  import type { Desfecho, PontoGps, RascunhoVD, SinaisVitais, Visita } from '../lib/tipos';
+  import { pegarPosicao } from '../lib/gps';
 
   /** visitaId preenchido = corrigir uma VD já salva. */
   let { familiaId, visitaId = '' }: { familiaId: string; visitaId?: string } = $props();
@@ -97,6 +98,9 @@
   });
   const original: Visita | undefined = inicio.original;
   const corrigindo = !!vid;
+  /** GPS: se o ACS ligou "gravar a localização", pega a posição ao abrir a VD (sem esperar na hora de salvar). */
+  let local = $state<PontoGps | null>(null);
+  if (!corrigindo && app.config.gravarLocal) void pegarPosicao().then((p) => (local = p));
   /** Há outra VD pela metade (de outra família ou outra correção)? */
   const outroRascunho = untrack(() =>
     app.rascunho && !(app.rascunho.familiaId === familiaId && (app.rascunho.visitaId ?? '') === vid) ? app.rascunho : null,
@@ -412,6 +416,7 @@
       revisitasFeitas: atendida ? revisitasFeitas.filter((id) => revisitasDaFamilia.some((r) => r.id === id)) : [],
       observacao: observacao.trim(),
       anotacoes: anotacoesPreenchidas(),
+      ...(corrigindo ? (original?.local ? { local: original.local } : {}) : local ? { local } : {}),
     };
     const atualizacoes = atualizacoesConfirmadas();
     if (corrigindo && original) {
@@ -447,6 +452,7 @@
 {:else}
   <h1>{corrigindo ? 'Corrigir visita' : 'Nova visita'}</h1>
   <p class="suave endereco">{enderecoCurto(familia)}</p>
+  {#if !corrigindo && app.config.gravarLocal}<p class="suave pequeno">{local ? `📍 Localização pega (±${local.precisao} m)` : '📍 Pegando a localização…'}</p>{/if}
   {#if familia.atencao}<p class="alerta"><strong>Atenção:</strong> {familia.atencao}</p>{/if}
   {#if !corrigindo}<Prioridade {familia} aberto />{/if}
 

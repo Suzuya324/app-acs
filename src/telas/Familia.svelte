@@ -14,11 +14,13 @@
     enderecoCurto,
     familiaPorId,
     historicoDaFamilia,
+    marcarLocalDaCasa,
     mostrarAviso,
     registrarAusencia,
     revisitasAbertas,
   } from '../lib/estado.svelte';
   import { prontuarioIncompleto } from '../lib/pendencias';
+  import { PRECISAO_MAXIMA_CASA, pegarPosicao } from '../lib/gps';
   import { NOMES_CATEGORIA_CASO, NOMES_GRUPO, NOMES_SITUACAO_CASA, NOMES_SITUACAO_MORADOR } from '../lib/rotulos';
   import { ir, voltar } from '../lib/rotas.svelte';
 
@@ -56,6 +58,18 @@
     const d = new Date(iso);
     return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
   }
+
+  let marcandoLocal = $state(false);
+  async function marcarAqui() {
+    if (!familia) return;
+    marcandoLocal = true;
+    const p = await pegarPosicao();
+    marcandoLocal = false;
+    if (!p) return mostrarAviso('Não consegui pegar a localização. Veja se o GPS está ligado e se o app tem permissão.', 5000);
+    if (p.precisao > PRECISAO_MAXIMA_CASA) return mostrarAviso(`O GPS está impreciso agora (±${p.precisao} m). Tente de novo em lugar aberto.`, 5000);
+    await marcarLocalDaCasa(familia.id, p);
+    mostrarAviso(`Casa marcada no mapa ✓ (±${p.precisao} m)`, 3500);
+  }
 </script>
 
 <button class="botao secundario pequeno voltar" onclick={() => voltar('busca')}><Icone nome="voltar" /> Voltar</button>
@@ -88,6 +102,15 @@
     {/if}
     {#if familia.obs}<p class="obs"><strong>Obs.:</strong> {familia.obs}</p>{/if}
     {#if familia.atencao}<p class="alerta atencao"><strong>Atenção:</strong> {familia.atencao}</p>{/if}
+    <div class="local-casa">
+      {#if familia.local}
+        <span class="pequeno">🗺️ No mapa desde {formatarData(familia.local.em.slice(0, 10))} (±{familia.local.precisao} m)</span>
+        <button class="link-simples pequeno" onclick={() => ir(`mapa-gps/${familia!.id}`)}>ver no mapa</button>
+      {/if}
+      <button class="link-simples pequeno" disabled={marcandoLocal} onclick={marcarAqui}>
+        {marcandoLocal ? 'pegando o GPS…' : familia.local ? 'marcar de novo aqui' : '📍 Marcar a casa aqui (estou na porta)'}
+      </button>
+    </div>
   </section>
 
   {#if prios.length}
@@ -441,5 +464,12 @@
   .historico li {
     padding: 8px 0;
     border-bottom: 1px solid var(--borda);
+  }
+  .local-casa {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin-top: 6px;
   }
 </style>

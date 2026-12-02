@@ -64,6 +64,16 @@ export interface Morador {
   receitaEm?: string;
 }
 
+/** Um ponto do GPS do celular (fica só no aparelho, criptografado como o resto dos dados). */
+export interface PontoGps {
+  lat: number;
+  lng: number;
+  /** Erro estimado em metros (quanto menor, melhor). */
+  precisao: number;
+  /** Quando foi pego (ISO). */
+  em: string;
+}
+
 export interface Familia {
   id: string;
   rua: string;
@@ -100,6 +110,8 @@ export interface Familia {
   puladas?: string[];
   /** Posição da casa na rua, na ordem em que o ACS anda (1, 2, 3…). Vazio = ordem pelo número da casa. */
   ordemNaRua?: number;
+  /** Onde fica a casa (GPS), marcado numa VD ou à mão na ficha. */
+  local?: PontoGps;
 }
 
 export type CategoriaCaso = 'urgente' | 'importante' | 'social' | 'npv';
@@ -233,6 +245,8 @@ export interface Visita {
   atualizadoEm?: string;
   /** Quando a VD foi registrada no app (ISO, com a hora): comprovante. */
   criadaEm?: string;
+  /** Onde o celular estava ao abrir a VD (GPS), se o ACS ligou "gravar a localização". */
+  local?: PontoGps;
   /** Quando foi marcada como lançada no Fast (ISO). */
   lancadaEm?: string;
   /** Última conferência (aaaa-mm-dd) em que a VD apareceu na lista colada do Fast. */
@@ -313,4 +327,8 @@ export interface Config {
   agendaEquipe?: Partial<Record<'enfermeira' | 'medica' | 'apa', { data: string; itens: string[] }>>;
   /** Versão básica do app (só o essencial: meta, buscar, roteiro de hoje, VD e fila do Fast). */
   versaoBasica?: boolean;
+  /** Gravar a localização (GPS) nas VDs, para o mapa das casas. Desligado até o ACS ligar. */
+  gravarLocal?: boolean;
+  /** Mostrar o desenho das ruas (OpenStreetMap, precisa de internet) por baixo do mapa das casas. */
+  mapaRuas?: boolean;
 }

@@ -41,6 +41,7 @@
 <button class="botao secundario pequeno voltar" onclick={() => voltar('inicio')}><Icone nome="voltar" /> Voltar</button>
 
 <h1>Plano de {periodo.rotulo}</h1>
+<button class="link-simples pequeno" onclick={() => ir('mapa-gps')}>🗺️ Ver as casas no mapa pelo GPS ›</button>
 
 {#if plano.totalCasas === 0}
   <p class="cartao">Ainda não há casas. Carregue a sua área em Ajustes.</p>
