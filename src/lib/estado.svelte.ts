@@ -3,6 +3,7 @@
 import { armazenamentoIndexedDB } from './armazenamento';
 import { criarDiaDeCampo } from './calendario';
 import { deveMarcarCasa } from './gps';
+import { juntarCasasRepetidas, type GrupoRepetido } from './repetidas';
 import type { OpcoesPainel } from './meta';
 import { lerBackup } from './backup';
 import { Cofre, PinErrado, type Dados } from './cofre';
@@ -890,6 +891,21 @@ export const atualizarCadastroSbcd = (cmp: Comparacao, escolhidas: Set<string>) 
     await gravar({ familias: app.familias, prioritarios: app.prioritarios, historico: app.historico, config: app.config });
     const tirar = escolhida.filter((m) => m.tipo === 'tirar').map((m) => (m as { familiaId: string }).familiaId);
     if (tirar.length) await tirarFamiliasDaArea(tirar, 'não veio do SBCD');
+  });
+
+/** Junta os cartões repetidos da mesma família (e a mesma pessoa repetida na casa), sem perder nada. */
+export const juntarRepetidas = (grupos: GrupoRepetido[]) =>
+  comDesfazer('Juntar casas repetidas', async () => {
+    const r = juntarCasasRepetidas(dadosAtuais(), grupos);
+    aplicar(r.dados);
+    app.historico = r.dados.historico;
+    app.config = r.dados.config;
+    app.historico.push(
+      ...criarAlteracoes('', [`Casas repetidas juntadas: ${r.cartoesJuntados} cartões, ${r.pessoasRepetidas} pessoas repetidas`]),
+    );
+    await gravarTudo();
+    await gravar({ config: app.config });
+    return r;
   });
 
 /**

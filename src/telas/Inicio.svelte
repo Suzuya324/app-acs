@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { acharCasasRepetidas } from '../lib/repetidas';
   import Desfecho from '../componentes/Desfecho.svelte';
   import Icone from '../componentes/Icone.svelte';
   import { diferencaDias, formatarData, formatarDataLonga, hojeISO, somarDias } from '../lib/datas';
@@ -14,6 +15,7 @@
   import type { Desfecho as TDesfecho } from '../lib/tipos';
 
   const hoje = hojeISO();
+  const repetidas = $derived(acharCasasRepetidas(app.familias, app.visitas).length);
   const painel = $derived(calcularPainel(app.familias, app.visitas, hoje, app.config.metaMensal, opcoesPainel()));
   const previsao = $derived(previsaoDaMeta(painel, hoje, opcoesPainel().ehDiaDeCampo!));
   const pct = $derived(Math.min(100, Math.round((painel.visitasContadas / painel.meta) * 100)));
@@ -93,6 +95,9 @@
 
 <p class="saudacao">Olá, <strong>{app.config.nomeAcs}</strong><br /><span class="suave">{formatarDataLonga(hoje)}</span></p>
 
+{#if repetidas > 0}
+  <button class="alerta lembrete sinc-erro" onclick={() => ir('repetidas')}>⚠️ {repetidas} {repetidas === 1 ? 'casa aparece' : 'casas aparecem'} repetida{repetidas === 1 ? '' : 's'} (mesma família em 2 cartões). Toque para juntar.</button>
+{/if}
 {#if !basica && sumidasDoFast}
   <button class="alerta lembrete sinc-erro" onclick={() => ir('conferir-fast')}>🚨 {sumidasDoFast} {sumidasDoFast === 1 ? 'VD sumiu' : 'VDs sumiram'} do Fast (já {sumidasDoFast === 1 ? 'esteve' : 'estiveram'} lá). Toque para ver e voltar para a fila.</button>
 {:else if !basica && lembrarConferir}
