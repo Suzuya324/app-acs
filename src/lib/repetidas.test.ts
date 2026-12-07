@@ -79,3 +79,63 @@ describe('casas repetidas', () => {
     expect(acharCasasRepetidas([antiga, vizinha, mesmoNumeroOutraFamilia], [])).toHaveLength(0);
   });
 });
+
+describe('casas repetidas escritas diferente (depois de importar o cadastro do SBCD)', () => {
+  const comCod = (f: Familia, cod: string, pront: string): Familia => ({ ...f, codSbcd: cod, prontuario: pront });
+  // Cartão antigo do app (sem código do SBCD) e o mesmo, que veio do SBCD com número/complemento/nomes escritos diferente.
+  const velho = fam('v1', 'Rua das Acácias', '90 CS 1', '', [mor('a1', 'Ana Paula Teste', { nascimento: '1980-01-01' }), mor('a2', 'Bruno Teste')]);
+  const doSbcd = comCod(fam('n1', 'Rua das Acácias', '90', 'CASA 1', [mor('b1', 'ANA PAULA TESTE SILVA', { nascimento: '1980-01-01', codSbcd: 'u1' }), mor('b2', 'BRUNO TESTE', { nascimento: '2010-02-02', codSbcd: 'u2' }), mor('b3', 'CAIO TESTE', { codSbcd: 'u3' })]), 'd1', '3513.04.090');
+  // Outra família do SBCD no mesmo número (outra casa), com quem se mudou para lá.
+  const outraSbcd = comCod(fam('n2', 'Rua das Acácias', '90', 'CASA 2', [mor('c1', 'BRUNO TESTE', { nascimento: '2010-02-02', codSbcd: 'u9' })]), 'd2', '3513.04.091');
+  // Mesma família com o número escrito diferente ("12A" no app, "12 A" no SBCD): vem para conferir.
+  const velho12 = fam('v2', 'Acácias', '12-A', '', [mor('d1', 'Dora Teste'), mor('d2', 'Davi Teste')]);
+  const sbcd12 = comCod(fam('n3', 'Rua das Acácias', '12', 'A FUNDOS', [mor('e1', 'DORA TESTE', { codSbcd: 'u5' }), mor('e2', 'DAVI TESTE', { codSbcd: 'u6' })]), 'd3', '3513.04.012');
+
+  it('acha a mesma casa com número, complemento e nomes escritos diferente', () => {
+    const g = acharCasasRepetidas([velho, doSbcd, outraSbcd], [vd('x1', 'v1', ['a1'])]);
+    expect(g).toHaveLength(1);
+    expect(g[0].manter.id).toBe('v1');
+    expect(g[0].juntar.map((f) => f.id)).toEqual(['n1']);
+    expect(g[0].conferir).toBe(false);
+    expect(g[0].moradoresNovos).toEqual(['CAIO TESTE']);
+  });
+
+  it('número diferente com as mesmas pessoas: vem para conferir', () => {
+    const g = acharCasasRepetidas([velho12, sbcd12], []);
+    expect(g).toHaveLength(1);
+    expect(g[0].conferir).toBe(true);
+  });
+
+  it('duas casas diferentes do SBCD nunca são juntadas', () => {
+    expect(acharCasasRepetidas([doSbcd, outraSbcd], [])).toHaveLength(0);
+  });
+
+  it('ao juntar, fica o código e o prontuário do SBCD, e as pessoas não se repetem', () => {
+    const dados = { config: {}, familias: [velho, doSbcd, outraSbcd], visitas: [vd('x1', 'v1', ['a1'])], historico: [] } as unknown as Dados;
+    const r = juntarCasasRepetidas(dados, acharCasasRepetidas(dados.familias, dados.visitas));
+    const f = r.dados.familias.find((x) => x.id === 'v1')!;
+    expect(r.dados.familias.map((x) => x.id)).toEqual(['v1', 'n2']);
+    expect(f.codSbcd).toBe('d1');
+    expect(f.prontuario).toBe('3513.04.090');
+    expect(f.moradores.map((m) => [m.nome, m.codSbcd, m.nascimento])).toEqual([
+      ['Ana Paula Teste', 'u1', '1980-01-01'],
+      ['Bruno Teste', 'u2', '2010-02-02'],
+      ['CAIO TESTE', 'u3', ''],
+    ]);
+  });
+
+  it('mãe e filha com nomes parecidos no mesmo cartão não viram uma', () => {
+    const f = fam('m', 'Rua Y', '7', '', [mor('m1', 'Maria Teste', { nascimento: '1970-01-01' }), mor('m2', 'Maria Eduarda Teste', { nascimento: '2015-01-01' }), mor('m3', 'Maria Teste')]);
+    expect(acharPessoasRepetidas([f])).toEqual([{ familiaId: 'm', rotulo: 'Y 7', nomes: ['Maria Teste'] }]);
+  });
+});
+
+describe('quem se mudou para outra casa do mesmo número', () => {
+  it('cartão antigo com uma pessoa só em comum com outra casa: vem para conferir, não junta sozinho', () => {
+    const velho = fam('v', 'Rua Z', '90', 'CS 1', [mor('a', 'Ana Teste'), mor('b', 'Bruno Teste')]);
+    const outra = { ...fam('n', 'Rua Z', '90', 'CASA 2', [mor('c', 'BRUNO TESTE', { codSbcd: 'u9' })]), codSbcd: 'd2' };
+    const g = acharCasasRepetidas([velho, outra], []);
+    expect(g).toHaveLength(1);
+    expect(g[0].conferir).toBe(true);
+  });
+});

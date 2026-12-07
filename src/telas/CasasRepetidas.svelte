@@ -2,7 +2,7 @@
   // Casas repetidas: a mesma família em dois cartões (ou a mesma pessoa duas vezes na casa). Junta em um só.
   import Icone from '../componentes/Icone.svelte';
   import { app, juntarRepetidas, mostrarAviso, responsavel } from '../lib/estado.svelte';
-  import { acharCasasRepetidas, acharPessoasRepetidas } from '../lib/repetidas';
+  import { acharCasasRepetidas, acharPessoasRepetidas, rotuloCartao, type GrupoRepetido } from '../lib/repetidas';
   import { voltar } from '../lib/rotas.svelte';
 
   const histPorFamilia = $derived.by(() => {
@@ -12,15 +12,20 @@
   });
   const grupos = $derived(acharCasasRepetidas(app.familias, app.visitas, histPorFamilia));
   const pessoas = $derived(acharPessoasRepetidas(app.familias));
-  let fora = $state<Set<string>>(new Set());
-  const escolhidos = $derived(grupos.filter((g) => !fora.has(g.id)));
+  // Os certos vêm marcados; os "confira" vêm desmarcados. "trocados" guarda o que o ACS mudou.
+  let trocados = $state<Set<string>>(new Set());
+  const marcado = (g: GrupoRepetido) => !g.conferir !== trocados.has(g.id);
+  const escolhidos = $derived(grupos.filter(marcado));
+  const certos = $derived(grupos.filter((g) => !g.conferir));
+  const paraConferir = $derived(grupos.filter((g) => g.conferir));
+  const prontuarioNovo = (g: GrupoRepetido) => (g.manter.codSbcd ? '' : (g.juntar.find((j) => j.codSbcd && j.prontuario?.trim())?.prontuario ?? ''));
   let salvando = $state(false);
 
   function alternar(id: string) {
-    const s = new Set(fora);
+    const s = new Set(trocados);
     if (s.has(id)) s.delete(id);
     else s.add(id);
-    fora = s;
+    trocados = s;
   }
 
   async function juntar() {
@@ -28,7 +33,7 @@
     try {
       const r = await juntarRepetidas($state.snapshot(escolhidos) as typeof escolhidos);
       mostrarAviso(`Pronto ✓ ${r.cartoesJuntados} cartões repetidos juntados${r.pessoasRepetidas ? ` e ${r.pessoasRepetidas} pessoas repetidas` : ''}. Se algo ficou errado, toque em Desfazer.`, 7000);
-      fora = new Set();
+      trocados = new Set();
     } catch {
       mostrarAviso('Não consegui juntar. Nada foi mudado.', 5000);
     } finally {
@@ -50,22 +55,31 @@
     os moradores, VDs, casos e histórico. Nada se perde, e dá para desfazer logo depois.
   </p>
 
-  {#if grupos.length}
-    <h2>{grupos.length} {grupos.length === 1 ? 'casa repetida' : 'casas repetidas'}</h2>
-    {#each grupos as g (g.id)}
-      <label class="cartao grupo" class:desmarcado={fora.has(g.id)}>
-        <input type="checkbox" checked={!fora.has(g.id)} onchange={() => alternar(g.id)} />
-        <span class="texto">
-          <strong>{g.rotulo}</strong>
-          <span class="pequeno">{g.juntar.length + 1} cartões viram 1</span>
-          <span class="pequeno">✓ Fica: {responsavel(g.manter)} — {g.manter.moradores.length} pessoas, {g.vds[g.manter.id]} VDs</span>
-          {#each g.juntar as j (j.id)}
-            <span class="pequeno suave">↳ Junta: {nomes(j.moradores)} — {g.vds[j.id]} VDs</span>
-          {/each}
-          {#if g.moradoresNovos.length}<span class="pequeno">+ Entram no cartão: {g.moradoresNovos.join(', ')}</span>{/if}
-        </span>
-      </label>
-    {/each}
+  {#snippet cartaoGrupo(g: GrupoRepetido)}
+    <label class="cartao repetida" class:desmarcado={!marcado(g)}>
+      <input type="checkbox" checked={marcado(g)} onchange={() => alternar(g.id)} />
+      <span class="texto">
+        <strong>{g.rotulo}</strong>
+        <span class="pequeno">{g.juntar.length + 1} cartões viram 1</span>
+        <span class="pequeno">✓ Fica: <strong>{rotuloCartao(g.manter)}</strong>{g.manter.prontuario ? ` · pront. ${g.manter.prontuario}` : ''} — {nomes(g.manter.moradores)} — {g.vds[g.manter.id]} VDs</span>
+        {#each g.juntar as j (j.id)}
+          <span class="pequeno suave">↳ Junta: <strong>{rotuloCartao(j)}</strong>{j.prontuario ? ` · pront. ${j.prontuario}` : ''} — {nomes(j.moradores)} — {g.vds[j.id]} VDs</span>
+        {/each}
+        {#if g.moradoresNovos.length}<span class="pequeno">+ Entram no cartão: {g.moradoresNovos.join(', ')}</span>{/if}
+        {#if prontuarioNovo(g) && prontuarioNovo(g) !== g.manter.prontuario}<span class="pequeno">Prontuário passa a ser o do SBCD: {prontuarioNovo(g)}</span>{/if}
+      </span>
+    </label>
+  {/snippet}
+
+  {#if certos.length}
+    <h2>{certos.length} {certos.length === 1 ? 'casa repetida' : 'casas repetidas'}</h2>
+    {#each certos as g (g.id)}{@render cartaoGrupo(g)}{/each}
+  {/if}
+
+  {#if paraConferir.length}
+    <h2>Confira ({paraConferir.length})</h2>
+    <p class="suave pequeno">Parecem a mesma família, mas o número ou o complemento da casa está diferente (ou só uma pessoa em comum). Vêm desmarcadas: marque só as que forem mesmo a mesma casa.</p>
+    {#each paraConferir as g (g.id)}{@render cartaoGrupo(g)}{/each}
   {/if}
 
   {#if pessoas.length}
@@ -82,19 +96,19 @@
 {/if}
 
 <style>
-  .grupo {
+  .repetida {
     display: flex;
     gap: 12px;
     align-items: flex-start;
     cursor: pointer;
   }
-  .grupo input {
+  .repetida input {
     width: 22px;
     height: 22px;
     margin-top: 2px;
     flex: none;
   }
-  .grupo.desmarcado {
+  .repetida.desmarcado {
     opacity: 0.55;
   }
   .texto {

@@ -18,6 +18,8 @@ export interface GrupoRepetido {
   vds: Record<string, number>;
   /** Moradores que só existem nos cartões que saem (passam para o que fica). */
   moradoresNovos: string[];
+  /** Número da casa diferente entre os cartões: o ACS confere antes (vem desmarcado). */
+  conferir: boolean;
 }
 
 const ruaCurta = (r: string) =>
@@ -32,38 +34,133 @@ const mesmaRua = (a: string, b: string) => {
   const y = ruaCurta(b);
   return !!x && !!y && (x === y || x.startsWith(y) || y.startsWith(x));
 };
-const chaveNumero = (n = '') => normalizar(n).replace(/\s/g, '').replace(/^s\/?n.*$/, 's/n').replace(/^0+(\d)/, '$1');
-const nomesDe = (f: Familia) => new Set(f.moradores.map((m) => chaveNome(m.nome)).filter(Boolean));
+/** Só o número da casa: "90 CS 1" → "90", "13A" → "13a", "0" e "S/N" → "s/n". */
+const numeroBase = (n = '') => {
+  const t = normalizar(n).replace(/\s/g, '');
+  if (!t || /^s\/?n/.test(t) || /^0+$/.test(t)) return 's/n';
+  const m = t.match(/^0*(\d+)([a-z](?![a-z]))?/);
+  return m ? m[1] + (m[2] ?? '') : t;
+};
 const rotuloDe = (f: Familia) => `${f.rua.replace(/^(rua|r\.)\s+/i, '')} ${f.numero}${f.complemento ? ` ${f.complemento}` : ''}`;
+export const rotuloCartao = rotuloDe;
 
-/** Dois cartões são a mesma família? */
-function mesmaFamilia(a: Familia, b: Familia): boolean {
-  if (a.codSbcd && b.codSbcd) return a.codSbcd === b.codSbcd;
-  if (!mesmaRua(a.rua, b.rua) || chaveNumero(a.numero) !== chaveNumero(b.numero)) return false;
-  const na = nomesDe(a);
-  const nb = nomesDe(b);
-  const comuns = [...na].filter((n) => nb.has(n)).length;
-  if (!comuns) return false;
-  // Mesmo complemento e alguém em comum; ou complemento escrito diferente, mas as mesmas pessoas.
-  if (chaveComplemento(a.complemento) === chaveComplemento(b.complemento)) return true;
-  return comuns === Math.min(na.size, nb.size) && comuns >= 1 && na.size === nb.size;
+const partesNome = (n: string) => chaveNome(n).split(' ').filter(Boolean);
+const nascCombina = (a: Morador, b: Morador) => !a.nascimento || !b.nascimento || a.nascimento === b.nascimento;
+function distancia(a: string, b: string): number {
+  const linha = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let anterior = linha[0];
+    linha[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const guardado = linha[j];
+      linha[j] = Math.min(linha[j] + 1, linha[j - 1] + 1, anterior + (a[i - 1] === b[j - 1] ? 0 : 1));
+      anterior = guardado;
+    }
+  }
+  return linha[b.length];
+}
+/** Um nome contém o outro ("Luna Reis" e "Luna Reis Silva"), começando igual. */
+const nomeContido = (a: Morador, b: Morador) => {
+  const x = partesNome(a.nome);
+  const y = partesNome(b.nome);
+  if (!x.length || !y.length || x[0] !== y[0]) return false;
+  const [curto, longo] = x.length <= y.length ? [x, y] : [y, x];
+  return curto.length >= 2 && curto.every((p) => longo.includes(p));
+};
+const quaseIgual = (a: Morador, b: Morador) =>
+  !!a.nascimento && a.nascimento === b.nascimento && partesNome(a.nome)[0] === partesNome(b.nome)[0] && distancia(chaveNome(a.nome), chaveNome(b.nome)) <= 3;
+
+/** Regras de "é a mesma pessoa", da mais certa para a menos certa. */
+const PASSOS_ENTRE_CARTOES: ((a: Morador, b: Morador) => boolean)[] = [
+  (a, b) => !!a.codSbcd && a.codSbcd === b.codSbcd,
+  (a, b) => (!a.codSbcd || !b.codSbcd) && chaveNome(a.nome) === chaveNome(b.nome) && nascCombina(a, b),
+  (a, b) => (!a.codSbcd || !b.codSbcd) && nomeContido(a, b) && nascCombina(a, b),
+  (a, b) => (!a.codSbcd || !b.codSbcd) && quaseIgual(a, b),
+];
+/** Dentro do mesmo cartão é mais rígido (mãe e filha podem ter nomes parecidos). */
+const PASSOS_MESMO_CARTAO: ((a: Morador, b: Morador) => boolean)[] = [
+  (a, b) => !!a.codSbcd && a.codSbcd === b.codSbcd,
+  (a, b) => (!a.codSbcd || !b.codSbcd) && chaveNome(a.nome) === chaveNome(b.nome) && nascCombina(a, b),
+  (a, b) => (!a.codSbcd || !b.codSbcd) && !!a.nascimento && a.nascimento === b.nascimento && (nomeContido(a, b) || quaseIgual(a, b)),
+];
+
+/** Quem de "vem" é quem de "fica" (cada pessoa usada uma vez só). */
+function parear(fica: Morador[], vem: Morador[], passos = PASSOS_ENTRE_CARTOES): Map<Morador, Morador> {
+  const par = new Map<Morador, Morador>();
+  const usados = new Set<Morador>();
+  for (const igual of passos) {
+    for (const m of vem) {
+      if (par.has(m)) continue;
+      const x = fica.find((y) => !usados.has(y) && igual(y, m));
+      if (x) {
+        par.set(m, x);
+        usados.add(x);
+      }
+    }
+  }
+  return par;
+}
+
+/** Quão parecidos são dois cartões: 0 = outra família; maior = mais certeza. E se precisa conferir. */
+function parecenca(a: Familia, b: Familia): { nota: number; conferir: boolean } | null {
+  // Os dois já ligados ao SBCD e com códigos diferentes: são casas diferentes no SBCD.
+  if (a.codSbcd && b.codSbcd) return a.codSbcd === b.codSbcd ? { nota: 1000, conferir: false } : null;
+  if (!mesmaRua(a.rua, b.rua)) return null;
+  const comuns = parear(a.moradores, b.moradores).size;
+  if (!comuns) return null;
+  const menor = Math.min(a.moradores.length, b.moradores.length);
+  const metade = comuns * 2 >= menor;
+  const mesmoNumero = numeroBase(a.numero) === numeroBase(b.numero);
+  const mesmoComp = chaveComplemento(a.complemento) === chaveComplemento(b.complemento);
+  const nota = comuns * 10 + (mesmoNumero ? 100 : 0) + (mesmoComp ? 50 : 0);
+  if (mesmoNumero && mesmoComp) return { nota, conferir: false };
+  // Complemento escrito diferente ("CS 1" e "CASA 1"): certo quando as pessoas batem; com uma pessoa só em comum, o ACS confere.
+  if (mesmoNumero && metade) return { nota, conferir: !(comuns >= 2 || (a.moradores.length === 1 && b.moradores.length === 1)) };
+  // Número escrito diferente, mas as mesmas pessoas: provavelmente é a mesma casa (o ACS confere).
+  if (metade && (comuns >= 2 || menor === 1)) return { nota, conferir: true };
+  return null;
 }
 
 export function acharCasasRepetidas(familias: Familia[], visitas: Visita[], historicoPorFamilia: Record<string, number> = {}): GrupoRepetido[] {
   const vds: Record<string, number> = {};
   for (const v of visitas) vds[v.familiaId] = (vds[v.familiaId] ?? 0) + 1;
-  // Junta em grupos (se A=B e B=C, os três são um grupo).
+  // Pares candidatos: só cartões da mesma rua (ou com o mesmo código do SBCD).
+  const porRua = new Map<string, Familia[]>();
+  for (const f of familias) {
+    const k = ruaCurta(f.rua).split(' ')[0] ?? '';
+    porRua.set(k, [...(porRua.get(k) ?? []), f]);
+  }
+  const pares: { a: Familia; b: Familia; nota: number; conferir: boolean }[] = [];
+  const vistos = new Set<string>();
+  const testar = (a: Familia, b: Familia) => {
+    const k = a.id < b.id ? `${a.id}|${b.id}` : `${b.id}|${a.id}`;
+    if (vistos.has(k)) return;
+    vistos.add(k);
+    const p = parecenca(a, b);
+    if (p) pares.push({ a, b, ...p });
+  };
+  for (const l of porRua.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) testar(l[i], l[j]);
+  const porCod = new Map<string, Familia[]>();
+  for (const f of familias) if (f.codSbcd) porCod.set(f.codSbcd, [...(porCod.get(f.codSbcd) ?? []), f]);
+  for (const l of porCod.values()) for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) testar(l[i], l[j]);
+
+  // Junta em grupos, dos pares mais certos para os menos; nunca junta duas casas diferentes do SBCD.
   const pai = new Map(familias.map((f) => [f.id, f.id]));
   const raiz = (id: string): string => (pai.get(id) === id ? id : raiz(pai.get(id)!));
-  // Só compara cartões com o mesmo número de casa ou o mesmo código do SBCD (rápido, mesmo com muitas casas).
-  const baldes = new Map<string, Familia[]>();
-  for (const f of familias) {
-    for (const k of [`n:${chaveNumero(f.numero)}`, ...(f.codSbcd ? [`c:${f.codSbcd}`] : [])]) baldes.set(k, [...(baldes.get(k) ?? []), f]);
+  const codsDe = new Map(familias.map((f) => [f.id, new Set(f.codSbcd ? [f.codSbcd] : [])]));
+  const conferirDe = new Map<string, boolean>();
+  pares.sort((x, y) => y.nota - x.nota);
+  for (const p of pares) {
+    const ra = raiz(p.a.id);
+    const rb = raiz(p.b.id);
+    if (ra === rb) continue;
+    const ca = codsDe.get(ra)!;
+    const cb = codsDe.get(rb)!;
+    if (ca.size && cb.size && ![...cb].every((c) => ca.has(c))) continue;
+    pai.set(rb, ra);
+    codsDe.set(ra, new Set([...ca, ...cb]));
+    conferirDe.set(ra, !!(conferirDe.get(ra) || conferirDe.get(rb) || p.conferir));
   }
-  for (const b of baldes.values())
-    for (let i = 0; i < b.length; i++)
-      for (let j = i + 1; j < b.length; j++)
-        if (raiz(b[i].id) !== raiz(b[j].id) && mesmaFamilia(b[i], b[j])) pai.set(raiz(b[j].id), raiz(b[i].id));
   const grupos = new Map<string, Familia[]>();
   for (const f of familias) {
     const r = raiz(f.id);
@@ -71,25 +168,44 @@ export function acharCasasRepetidas(familias: Familia[], visitas: Visita[], hist
   }
   const peso = (f: Familia) => (vds[f.id] ?? 0) * 1000 + (historicoPorFamilia[f.id] ?? 0) * 10 + (f.relatosAnteriores?.length ?? 0) + f.moradores.length / 100;
   const out: GrupoRepetido[] = [];
-  for (const g of grupos.values()) {
+  for (const [r, g] of grupos) {
     if (g.length < 2) continue;
     const [manter, ...juntar] = [...g].sort((a, b) => peso(b) - peso(a));
-    const temNoManter = nomesDe(manter);
-    const novos = new Set<string>();
-    for (const f of juntar) for (const m of f.moradores) if (!temNoManter.has(chaveNome(m.nome))) novos.add(m.nome);
-    out.push({ id: manter.id, rotulo: rotuloDe(manter), manter, juntar, vds: Object.fromEntries(g.map((f) => [f.id, vds[f.id] ?? 0])), moradoresNovos: [...novos] });
+    const novos: string[] = [];
+    const ja = [...manter.moradores];
+    for (const f of juntar) {
+      const par = parear(ja, f.moradores);
+      for (const m of f.moradores) if (!par.has(m)) {
+        novos.push(m.nome);
+        ja.push(m);
+      }
+    }
+    out.push({
+      id: manter.id, rotulo: rotuloDe(manter), manter, juntar, vds: Object.fromEntries(g.map((f) => [f.id, vds[f.id] ?? 0])),
+      moradoresNovos: novos, conferir: !!conferirDe.get(r),
+    });
   }
-  return out.sort((a, b) => a.rotulo.localeCompare(b.rotulo, 'pt-BR', { numeric: true }));
+  return out.sort((a, b) => Number(a.conferir) - Number(b.conferir) || a.rotulo.localeCompare(b.rotulo, 'pt-BR', { numeric: true }));
 }
 
-/** Pessoas que aparecem duas vezes no mesmo cartão (mesmo nome). */
+/** Pares de pessoas repetidas no mesmo cartão: [a que fica, a que sai]. */
+function repetidasNoCartao(f: Familia): [Morador, Morador][] {
+  const out: [Morador, Morador][] = [];
+  const ficam: Morador[] = [];
+  for (const m of f.moradores) {
+    const igual = parear(ficam, [m], PASSOS_MESMO_CARTAO).get(m);
+    if (igual) out.push([igual, m]);
+    else ficam.push(m);
+  }
+  return out;
+}
+
+/** Pessoas que aparecem duas vezes no mesmo cartão. */
 export function acharPessoasRepetidas(familias: Familia[]): { familiaId: string; rotulo: string; nomes: string[] }[] {
   const out: { familiaId: string; rotulo: string; nomes: string[] }[] = [];
   for (const f of familias) {
-    const vistos = new Map<string, number>();
-    for (const m of f.moradores) vistos.set(chaveNome(m.nome), (vistos.get(chaveNome(m.nome)) ?? 0) + 1);
-    const rep = f.moradores.filter((m, i, l) => (vistos.get(chaveNome(m.nome)) ?? 0) > 1 && l.findIndex((x) => chaveNome(x.nome) === chaveNome(m.nome)) === i);
-    if (rep.length) out.push({ familiaId: f.id, rotulo: rotuloDe(f), nomes: rep.map((m) => m.nome) });
+    const rep = repetidasNoCartao(f);
+    if (rep.length) out.push({ familiaId: f.id, rotulo: rotuloDe(f), nomes: rep.map(([a, b]) => (chaveNome(a.nome) === chaveNome(b.nome) ? a.nome : `${a.nome} = ${b.nome}`)) });
   }
   return out;
 }
@@ -134,10 +250,16 @@ export function juntarCasasRepetidas(dados: Dados, grupos: GrupoRepetido[]): { d
       if (!vem || vem.id === fica.id) continue;
       mapa.set(vem.id, fica.id);
       sair.add(vem.id);
+      // O cartão que veio do SBCD traz o código e o prontuário mais novos.
+      if (!fica.codSbcd && vem.codSbcd) {
+        fica.codSbcd = vem.codSbcd;
+        if (vem.prontuario?.trim()) fica.prontuario = vem.prontuario;
+      }
       completar(fica, vem, ['prontuario', 'codSbcd', 'colmeia', 'obs', 'atencao', 'local', 'bairro', 'nivel'] as (keyof Familia)[]);
       if (vem.relatosAnteriores?.length) fica.relatosAnteriores = [...(fica.relatosAnteriores ?? []), ...vem.relatosAnteriores];
+      const par = parear(fica.moradores, vem.moradores);
       for (const m of vem.moradores) {
-        const igual = fica.moradores.find((x) => chaveNome(x.nome) === chaveNome(m.nome));
+        const igual = par.get(m);
         if (igual) {
           mapa.set(m.id, igual.id);
           completar(igual, m, ['nascimento', 'codSbcd', 'dpp', 'prenatal', 'cadernetaEm', 'receitaEm', 'obs'] as (keyof Morador)[]);
@@ -155,19 +277,16 @@ export function juntarCasasRepetidas(dados: Dados, grupos: GrupoRepetido[]): { d
   // A mesma pessoa duas vezes no mesmo cartão: fica uma só (a primeira), com o que faltava completado.
   let pessoasRepetidas = 0;
   for (const f of resto) {
-    const ficam: Morador[] = [];
-    for (const m of f.moradores) {
-      const igual = ficam.find((x) => chaveNome(x.nome) === chaveNome(m.nome));
-      if (!igual) {
-        ficam.push(m);
-        continue;
-      }
+    const sai = new Set<Morador>();
+    for (const [igual, m] of repetidasNoCartao(f)) {
+      sai.add(m);
       mapa.set(m.id, igual.id);
       completar(igual, m, ['nascimento', 'codSbcd', 'dpp', 'prenatal', 'cadernetaEm', 'receitaEm', 'obs'] as (keyof Morador)[]);
       igual.grupos = [...new Set([...(igual.grupos ?? []), ...(m.grupos ?? [])])];
+      if (igual.sexo !== 'M' && igual.sexo !== 'F' && (m.sexo === 'M' || m.sexo === 'F')) igual.sexo = m.sexo;
       pessoasRepetidas++;
     }
-    f.moradores = ficam;
+    f.moradores = f.moradores.filter((m) => !sai.has(m));
   }
   const novo = trocarIds({ ...dados, familias: resto }, mapa) as Dados;
   return { dados: novo, cartoesJuntados: sair.size, pessoasPassadas: pessoas, pessoasRepetidas };

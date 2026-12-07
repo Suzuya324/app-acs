@@ -246,6 +246,26 @@ export function compararComSbcd(arq: ArquivoSbcd, familias: Familia[], hoje: str
     // Pelo endereço só vale se a casa do app estiver vazia ou tiver alguém do arquivo (senão é outra família).
     if (f && (temAlguem(f, c) || !f.moradores.some((m) => m.situacao === 'mora'))) ligar(i, f);
   });
+  // Segunda chance: a mesma família com número, complemento ou nomes escritos diferente, achada pelas pessoas
+  // (na mesma rua, pelo menos metade das pessoas da casa maior em comum). Evita criar a casa de novo (repetida).
+  arq.casas.forEach((c, i) => {
+    if (par.has(i) || !c.moradores.length) return;
+    const rua = normalizar(c.ruaCurta || c.rua);
+    let melhor: Familia | undefined;
+    let nota = 0;
+    for (const f of livres()) {
+      if (cod(f) && c.codDomicilioSbcd && cod(f) !== c.codDomicilioSbcd) continue; // já é outra casa do SBCD
+      if (!normalizar(f.rua).includes(rua) || !f.moradores.length) continue;
+      const comuns = c.moradores.filter((p) => f.moradores.some((m) => mesmaPessoa(m, p))).length;
+      if (!comuns || comuns * 2 < Math.max(c.moradores.length, f.moradores.length)) continue;
+      const n = comuns * 10 + (numeroCasa(f.numero) === numeroCasa(c.numero) ? 5 : 0);
+      if (n > nota) {
+        nota = n;
+        melhor = f;
+      }
+    }
+    if (melhor) ligar(i, melhor);
+  });
 
   // 2) Diferenças nas casas achadas.
   const sobrando: { familia: Familia; morador: Morador; rotulo: string }[] = [];
