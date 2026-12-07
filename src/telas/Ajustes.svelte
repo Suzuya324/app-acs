@@ -228,6 +228,7 @@
     {app.config.usandoExemplo ? 'Usando dados de exemplo (inventados).' : `${app.familias.length} famílias cadastradas.`}
   </p>
   <button class="botao secundario largo" onclick={() => ir('atualizar-cadastro')}>Atualizar cadastro pelo SBCD (sem apagar nada)</button>
+  <button class="botao secundario largo" onclick={() => ir('repetidas')}>Juntar casas repetidas</button>
   <button class="botao secundario largo" onclick={() => ir('importar')}>Importar minha área (TXT ou CSV)</button>
   <button class="botao secundario largo" onclick={() => ir('importar-vds-texto')}>Trazer VDs já feitas (colar o texto do SBCD ou arquivo .txt)</button>
   {#if !app.config.versaoBasica}

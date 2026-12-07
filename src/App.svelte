@@ -13,6 +13,7 @@
   import ImportarGrupos from './telas/ImportarGrupos.svelte';
   import RevisarFichas from './telas/RevisarFichas.svelte';
   import AtualizarCadastro from './telas/AtualizarCadastro.svelte';
+  import CasasRepetidas from './telas/CasasRepetidas.svelte';
   import Equipe from './telas/Equipe.svelte';
   import EquipeNumeros from './telas/EquipeNumeros.svelte';
   import OrdemRua from './telas/OrdemRua.svelte';
@@ -110,7 +111,7 @@
         ? 'prioritarios'
       : rota.tela === 'lancar' || rota.tela === 'conferir-fast'
         ? 'fila'
-        : ['importar', 'lixeira', 'como-usar', 'importar-grupos', 'importar-sv', 'atualizar-cadastro', 'exportar-visitas', 'importar-vds-texto'].includes(rota.tela)
+        : ['importar', 'lixeira', 'como-usar', 'importar-grupos', 'importar-sv', 'atualizar-cadastro', 'repetidas', 'exportar-visitas', 'importar-vds-texto'].includes(rota.tela)
         ? 'ajustes'
         : ['pendencias', 'painel', 'roteiro', 'relatorio', 'minhas-vds', 'atencao', 'mapa', 'plano', 'mapa-gps', 'prontuarios', 'numeros', 'dia', 'ordem-rua', 'agenda', 'sumidos', 'confirmar', 'gestantes', 'grupos', 'mudancas'].includes(rota.tela)
           ? 'inicio'
@@ -246,6 +247,8 @@
     <OrdemRua />
   {:else if rota.tela === 'atualizar-cadastro'}
     <AtualizarCadastro />
+  {:else if rota.tela === 'repetidas'}
+    <CasasRepetidas />
   {:else if rota.tela === 'revisar-fichas'}
     <RevisarFichas />
   {:else if rota.tela === 'numeros'}
