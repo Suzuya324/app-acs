@@ -116,3 +116,25 @@ describe('comparar com o app', () => {
     expect(resumo(comparar([c2], ligada))).toEqual([]);
   });
 });
+
+describe('a mesma casa escrita diferente não vira casa nova (repetida)', () => {
+  it('acha pelas pessoas quando número e nomes estão escritos diferente', () => {
+    const app = [
+      fam('f1', '90 CS 1', '', '', [mor('a', 'Ana Paula Teste Silva'), mor('b', 'Bruno Teste Souza')]),
+      fam('f2', '15', '', '', [mor('c', 'Carla Teste')]),
+    ];
+    const r = comparar([
+      casa('90', 'CASA 1', '0000.04.090', [['ANA PAULA TESTE'], ['BRUNO TESTE']]),
+      casa('15', '', '', [['Carla Teste']]),
+    ], app);
+    expect(r.mudancas.filter((m) => m.tipo === 'casa')).toHaveLength(0);
+    expect(resumo(r)).toContain('prontuario+:>0000.04.090');
+    expect(resumo(r).some((x) => x.startsWith('endereco+:Rua das Acácias 90 CS 1>'))).toBe(true);
+  });
+
+  it('uma pessoa que se mudou para uma casa nova não puxa a casa antiga inteira', () => {
+    const app = [fam('f1', '90', 'CS 1', '', [mor('a', 'Ana Teste'), mor('b', 'Bruno Teste'), mor('c', 'Caio Teste')])];
+    const r = comparar([casa('95', '', '', [['Bruno Teste Lima']])], app);
+    expect(r.mudancas.filter((m) => m.tipo === 'casa')).toHaveLength(1);
+  });
+});
