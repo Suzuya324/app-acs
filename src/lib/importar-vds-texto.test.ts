@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { desfechoDaLinha, lerVdsDoTexto } from './importar-vds-texto';
+import { desfechoDaLinha, lerVdsDoTexto, rascunhoDaLinha } from './importar-vds-texto';
 import type { Familia, Visita } from './tipos';
 
 // Tudo inventado.
@@ -65,5 +65,25 @@ describe('trazer VDs de texto colado (ex.: administração do SBCD)', () => {
     expect(desfechoDaLinha('Ausência da família completa')).toBe('ausencia_completa');
     expect(desfechoDaLinha('ninguém em casa')).toBe('ausencia_completa');
     expect(desfechoDaLinha('Recusa')).toBe('recusa');
+  });
+});
+
+describe('rascunhos com relato pronto (data | dom código | casa | relato)', () => {
+  const comCod = casas.map((c, i) => ({ ...c, codSbcd: String(1000 + i) }));
+  const relato = 'Realizada ação rápida de combate à dengue. Moradores orientados. Sem intercorrências.';
+  it('acha a casa pelo código do SBCD e guarda o relato (complemento igual não confunde)', () => {
+    const r = lerVdsDoTexto([`10/12/2026 | dom 1003 | Ipês 45 Apto 1 | ${relato}`, `10/12/2026 | dom 1004 | Ipês 45 Apto 2 | ${relato}`].join('\n'), comCod, [], MOTIVOS, 'Outros');
+    expect(r.novas.map((v) => `${v.familia.id} ${v.data} ${v.desfecho} ${v.relato === relato}`)).toEqual(['d 2026-12-10 realizada true', 'e 2026-12-10 realizada true']);
+    expect(r.naoReconhecidas).toEqual([]);
+  });
+  it('código que não existe no app aparece para conferir; mesma casa e dia não repete', () => {
+    const l = `10/12/2026 | dom 1000 | Acácias 90 | ${relato}`;
+    const r = lerVdsDoTexto([`10/12/2026 | dom 9999 | Casa fora | ${relato}`, l, l].join('\n'), comCod, [], MOTIVOS, 'Outros');
+    expect(r.naoReconhecidas.length).toBe(1);
+    expect(r.novas.length).toBe(1);
+    expect(r.repetidasNoTexto).toBe(1);
+  });
+  it('linha comum (sem barra) não vira rascunho', () => {
+    expect(rascunhoDaLinha('03/11/2026 0000.04.015 JOANA')).toBeNull();
   });
 });
