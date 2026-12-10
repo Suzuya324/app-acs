@@ -81,13 +81,28 @@ function familiaPeloEndereco(t: string, familias: Familia[]): Familia | null {
 }
 
 /** Linha de rascunho: "10/12/2026 | dom 514501 | Morro 42 FDS | texto do relato". */
-export function rascunhoDaLinha(t: string): { data: string; cod: string; relato: string } | null {
+export function rascunhoDaLinha(t: string): { data: string; cod: string; casa: string; relato: string } | null {
   const partes = t.split('|').map((p) => p.trim());
   if (partes.length < 4) return null;
   const data = dataDaLinha(partes[0]);
   const cod = /^(?:dom|cod|codigo)\s*(\d+)$/i.exec(partes[1])?.[1];
   const relato = partes.slice(3).join(' | ').trim();
-  return data && cod && relato.length >= 20 ? { data, cod, relato } : null;
+  return data && cod && relato.length >= 20 ? { data, cod, casa: partes[2], relato } : null;
+}
+
+/**
+ * Quando a casa do app ainda não tem o código do SBCD guardado: acha pelo que está escrito na 3ª parte da linha
+ * (ex.: "Morro 43 MARIA 169" = parte do nome da rua, número e complemento). Só vale se achar uma casa só.
+ */
+export function familiaPelaCasaEscrita(casa: string, familias: Familia[]): Familia | null {
+  const partes = normalizar(casa).split(' ').filter(Boolean);
+  const iNum = partes.findIndex((p, i) => i > 0 && /^\d+[a-z]?$/.test(p));
+  if (iNum < 1) return null;
+  const rua = partes.slice(0, iNum).join(' ');
+  const num = partes[iNum];
+  const comp = partes.slice(iNum + 1).join(' ');
+  const achadas = familias.filter((f) => normalizar(f.numero) === num && normalizar(f.rua).includes(rua) && normalizar(f.complemento) === comp);
+  return achadas.length === 1 ? achadas[0] : null;
 }
 
 export function lerVdsDoTexto(texto: string, familias: Familia[], visitas: Visita[], motivos: string[], motivoPadrao: string): LeituraVds {
@@ -101,7 +116,7 @@ export function lerVdsDoTexto(texto: string, familias: Familia[], visitas: Visit
     const rasc = rascunhoDaLinha(t);
     if (rasc) {
       r.linhasComVd++;
-      const familia = familias.find((f) => f.codSbcd === rasc.cod);
+      const familia = familias.find((f) => f.codSbcd === rasc.cod) ?? familiaPelaCasaEscrita(rasc.casa, familias);
       if (!familia) {
         r.naoReconhecidas.push(t.length > 140 ? `${t.slice(0, 140)}…` : t);
         continue;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { desfechoDaLinha, lerVdsDoTexto, rascunhoDaLinha } from './importar-vds-texto';
+import { desfechoDaLinha, familiaPelaCasaEscrita, lerVdsDoTexto, rascunhoDaLinha } from './importar-vds-texto';
 import type { Familia, Visita } from './tipos';
 
 // Tudo inventado.
@@ -85,5 +85,19 @@ describe('rascunhos com relato pronto (data | dom código | casa | relato)', () 
   });
   it('linha comum (sem barra) não vira rascunho', () => {
     expect(rascunhoDaLinha('03/11/2026 0000.04.015 JOANA')).toBeNull();
+  });
+});
+
+describe('rascunho sem código do SBCD na casa do app: acha pelo endereço escrito', () => {
+  const relato = 'Realizada ação rápida de combate à dengue. Moradores orientados. Sem intercorrências.';
+  it('rua, número e complemento iguais; sem complemento não pega a casa com complemento', () => {
+    expect(familiaPelaCasaEscrita('Ipês 45 Apto 2', casas)?.id).toBe('e');
+    expect(familiaPelaCasaEscrita('Acácias 90', casas)?.id).toBe('a');
+    expect(familiaPelaCasaEscrita('Ipês 45', casas)).toBeNull();
+    expect(familiaPelaCasaEscrita('Ipês 999', casas)).toBeNull();
+  });
+  it('entra na fila quando o código não bate mas o endereço bate', () => {
+    const r = lerVdsDoTexto(`10/12/2026 | dom 777 | Acácias 90 | ${relato}`, casas, [], MOTIVOS, 'Outros');
+    expect(r.novas.map((v) => v.familia.id)).toEqual(['a']);
   });
 });
