@@ -30,6 +30,8 @@
   function conferir() {
     r = lerVdsDoTexto(texto, $state.snapshot(app.familias), $state.snapshot(app.visitas), app.config.motivos, app.config.motivoPadrao);
     pronto = 0;
+    // Rascunhos com relato pronto vão para a fila do Fast (ainda não foram lançados).
+    if (r.novas.some((n) => n.relato)) jaLancadas = false;
   }
   const jaNaoLancadas = $derived(r ? r.jaEstavam.filter((x) => !app.visitas.find((v) => v.id === x.visita.id)?.lancadaNoFast) : []);
   async function salvar() {
@@ -103,7 +105,7 @@
         {#each r.novas as v, i (i)}
           <li>
             <strong>{formatarData(v.data)}</strong> · {enderecoCurto(v.familia)}
-            <span class="suave pequeno"> · {nomeDesf(v.desfecho)}{v.motivo !== app.config.motivoPadrao ? ` · ${v.motivo}` : ''}{v.presentes.length ? ` · ${v.presentes.length} ${v.presentes.length === 1 ? 'pessoa' : 'pessoas'}` : ''}</span>
+            <span class="suave pequeno"> · {v.relato ? 'com relato pronto · ' : ''}{nomeDesf(v.desfecho)}{v.motivo !== app.config.motivoPadrao ? ` · ${v.motivo}` : ''}{v.presentes.length ? ` · ${v.presentes.length} ${v.presentes.length === 1 ? 'pessoa' : 'pessoas'}` : ''}</span>
           </li>
         {/each}
       </ul>

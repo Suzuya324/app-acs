@@ -14,6 +14,8 @@ export interface VdDoTexto {
   /** Quem da casa aparece escrito na linha (fica marcado como presente). */
   presentes: string[];
   linha: string;
+  /** Relato já escrito (linha de rascunho: "data | dom 123 | casa | relato"). Vazio nas listas comuns. */
+  relato?: string;
 }
 
 export interface LeituraVds {
@@ -78,6 +80,16 @@ function familiaPeloEndereco(t: string, familias: Familia[]): Familia | null {
   return comComp.length === 1 ? comComp[0] : null;
 }
 
+/** Linha de rascunho: "10/12/2026 | dom 514501 | Morro 42 FDS | texto do relato". */
+export function rascunhoDaLinha(t: string): { data: string; cod: string; relato: string } | null {
+  const partes = t.split('|').map((p) => p.trim());
+  if (partes.length < 4) return null;
+  const data = dataDaLinha(partes[0]);
+  const cod = /^(?:dom|cod|codigo)\s*(\d+)$/i.exec(partes[1])?.[1];
+  const relato = partes.slice(3).join(' | ').trim();
+  return data && cod && relato.length >= 20 ? { data, cod, relato } : null;
+}
+
 export function lerVdsDoTexto(texto: string, familias: Familia[], visitas: Visita[], motivos: string[], motivoPadrao: string): LeituraVds {
   const r: LeituraVds = { novas: [], jaEstavam: [], naoReconhecidas: [], repetidasNoTexto: 0, linhasComVd: 0 };
   const vistas = new Set<string>();
@@ -85,6 +97,27 @@ export function lerVdsDoTexto(texto: string, familias: Familia[], visitas: Visit
   for (const bruta of texto.split(/\r?\n/)) {
     const t = bruta.replace(/\s+/g, ' ').trim();
     if (t.length < 4) continue;
+    // Linha de rascunho com relato pronto: "data | dom 123456 | casa | relato". A casa vem pelo código do SBCD.
+    const rasc = rascunhoDaLinha(t);
+    if (rasc) {
+      r.linhasComVd++;
+      const familia = familias.find((f) => f.codSbcd === rasc.cod);
+      if (!familia) {
+        r.naoReconhecidas.push(t.length > 140 ? `${t.slice(0, 140)}…` : t);
+        continue;
+      }
+      const chave = `${familia.id}|${rasc.data}`;
+      if (vistas.has(chave)) {
+        r.repetidasNoTexto++;
+        continue;
+      }
+      vistas.add(chave);
+      const vd: VdDoTexto = { familia, data: rasc.data, desfecho: 'realizada', motivo: motivoPadrao, presentes: [], linha: t, relato: rasc.relato };
+      const ja = visitas.find((v) => v.familiaId === familia.id && v.data === rasc.data);
+      if (ja) r.jaEstavam.push({ vd, visita: ja });
+      else r.novas.push(vd);
+      continue;
+    }
     const data = dataDaLinha(t);
     const [linhaFast] = lerListaFast(t);
     const familia = (linhaFast ? familiaDaLinha(linhaFast, familias) : null) ?? familiaPeloEndereco(t, familias);
