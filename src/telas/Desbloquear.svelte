@@ -3,7 +3,8 @@
   import { onDestroy, onMount } from 'svelte';
   import TecladoPin from '../componentes/TecladoPin.svelte';
   import { textoDoBloqueio } from '../lib/bloqueios';
-  import { app, apagarTudo, desbloquear, esperaRestante } from '../lib/estado.svelte';
+  import { SemPrf } from '../lib/digital';
+  import { app, apagarTudo, desbloquear, desbloquearComDigital, digitalLigada, esperaRestante } from '../lib/estado.svelte';
 
   let pin = $state('');
   let abrindo = $state(false);
@@ -24,10 +25,33 @@
     }
   }
 
+  let comDigital = $state(false);
   onMount(async () => {
     const r = await esperaRestante();
     contar(r.segundos);
+    comDigital = await digitalLigada();
   });
+
+  async function entrarComDigital() {
+    abrindo = true;
+    mensagem = '';
+    try {
+      const r = await desbloquearComDigital();
+      if (!r.ok) {
+        mensagem = 'A digital não abriu. Use o PIN (e ligue a digital de novo em Ajustes).';
+        contar(r.esperar);
+      }
+    } catch (e) {
+      mensagem =
+        e instanceof SemPrf
+          ? e.message
+          : e instanceof DOMException && e.name === 'NotAllowedError'
+            ? 'A digital não foi confirmada. Tente de novo ou use o PIN.'
+            : 'A digital não abriu. Use o PIN.';
+    } finally {
+      abrindo = false;
+    }
+  }
   onDestroy(() => clearInterval(timer));
 
   async function entrar() {
@@ -63,6 +87,10 @@
       </p>
     {/if}
     <p class="suave">Digite seu PIN</p>
+    {#if comDigital}
+      <button class="botao largo digital" onclick={entrarComDigital} disabled={abrindo || espera > 0}>👆 Abrir com a digital</button>
+      <p class="suave pequeno">ou digite o PIN</p>
+    {/if}
     <TecladoPin bind:valor={pin} onconfirmar={entrar} desabilitado={abrindo || espera > 0} />
     <p class="estado" aria-live="assertive">
       {#if abrindo}Abrindo…{:else if espera > 0}{mensagem} Aguarde {espera >= 60 ? `${Math.floor(espera / 60)} min ${String(espera % 60).padStart(2, '0')} s` : `${espera} s`} para tentar de novo.{:else}{mensagem}{/if}
@@ -166,5 +194,8 @@
   }
   .esqueci {
     text-align: left;
+  }
+  .digital {
+    margin-bottom: 8px;
   }
 </style>
