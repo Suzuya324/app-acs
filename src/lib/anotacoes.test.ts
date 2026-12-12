@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  linhaDoTempo, OBS_SISTEMA_DE_VISITAS, sugestoesDasVDs, sugestoesDaAnotacao, textoEscritoDaVD, textoSinais, trechosDaPessoa, ultimaAnotacao,
+  linhaDoTempo, OBS_RASCUNHO, OBS_SISTEMA_DE_VISITAS, pessoasCitadas, sugestoesDasVDs, sugestoesDaAnotacao, textoEscritoDaVD, textoSinais, trechosDaPessoa, ultimaAnotacao,
 } from './anotacoes';
 import type { Familia, Morador, Visita } from './tipos';
 
@@ -91,6 +91,17 @@ describe('VDs já feitas', () => {
     expect(textoEscritoDaVD(visita('Ana bem.'))).toBe('Ana bem.');
     expect(textoEscritoDaVD(visita('Orientada sobre diabetes.', { observacao: 'Ana com pressão alta.' }))).toBe('Ana com pressão alta.');
     expect(textoEscritoDaVD(visita('Orientada sobre diabetes.', { observacao: '' }))).toBe('');
+  });
+
+  it('rascunho trazido de arquivo: o relato foi escrito pelo ACS e é lido', () => {
+    expect(textoEscritoDaVD(visita('Ana com pressão alta, toma losartana.', { observacao: OBS_RASCUNHO }))).toBe('Ana com pressão alta, toma losartana.');
+  });
+
+  it('quem aparece pelo nome no texto (sem quem estava ausente ou fora)', () => {
+    const f = casa([ana, beto]);
+    expect(pessoasCitadas('Ana bem, Beto ausente.', f)).toEqual(['a']);
+    expect(pessoasCitadas('Beto e Ana orientados.', f).sort()).toEqual(['a', 'b']);
+    expect(pessoasCitadas('Família bem.', f)).toEqual([]);
   });
 
   it('junta as sugestões de VDs, relatos antigos e casos, com os trechos', () => {

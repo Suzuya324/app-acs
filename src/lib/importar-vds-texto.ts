@@ -3,7 +3,9 @@
 // rua + número), o desfecho e o motivo. Uma linha só com a data vale para as linhas de baixo (lista por dia).
 // Nada é salvo aqui: a tela mostra o resumo e o ACS confirma. Funções "puras".
 import { normalizar } from './busca';
+import { pessoasCitadas } from './anotacoes';
 import { familiaDaLinha, lerListaFast } from './conferir-fast';
+import { TEMAS_ORIENTACAO } from './rotulos';
 import type { Desfecho, Familia, Visita } from './tipos';
 
 export interface VdDoTexto {
@@ -16,6 +18,8 @@ export interface VdDoTexto {
   linha: string;
   /** Relato já escrito (linha de rascunho: "data | dom 123 | casa | relato"). Vazio nas listas comuns. */
   relato?: string;
+  /** Temas de orientação achados no relato do rascunho (ex.: "dengue, vacinas"). */
+  orientacoes?: string;
 }
 
 export interface LeituraVds {
@@ -80,6 +84,34 @@ function familiaPeloEndereco(t: string, familias: Familia[]): Familia | null {
   return comComp.length === 1 ? comComp[0] : null;
 }
 
+/**
+ * Desfecho escrito no relato de um rascunho. Mais rígido que o da linha: "filho ausente" não é ausência da
+ * família; só conta "ninguém em casa", "casa fechada", "família ausente", "recusou a visita"…
+ */
+export function desfechoDoRelato(relato: string): Desfecho {
+  const n = normalizar(relato);
+  if (/\b(recusou|recusa|nao quis (receber|atender|a visita)|nao aceitou a visita)\b/.test(n)) return 'recusa';
+  if (/\bausente realizad/.test(n)) return 'ausente_realizada';
+  if (/\b(ninguem (em casa|atendeu|estava)|nao (havia|tinha) ninguem|casa fechada|familia (toda )?ausente|ausencia (da familia|completa))\b/.test(n)) return 'ausencia_completa';
+  return 'realizada';
+}
+
+/** Palavras que mostram cada tema de orientação no relato. */
+const TEMAS: [string, RegExp][] = [
+  ['dengue', /\b(dengue|foco\w*|criadouro\w*|agua parada|mosquito|aedes|larva\w*)\b/],
+  ['vacinas', /\b(vacin\w*|caderneta de vacina\w*|imuniza\w*)\b/],
+  ['medicações', /\b(medica\w*|remedio\w*)\b/],
+  ['exames', /\b(exame\w*|preventivo|mamografia)\b/],
+  ['consultas', /\b(consulta\w*)\b/],
+  ['alimentação', /\b(alimenta\w*|dieta)\b/],
+];
+
+/** Temas de orientação que aparecem no relato, na ordem do app (ex.: "dengue, vacinas"). */
+export function temasDoRelato(relato: string): string {
+  const n = normalizar(relato);
+  return TEMAS.filter(([tema, re]) => TEMAS_ORIENTACAO.includes(tema) && re.test(n)).map(([tema]) => tema).join(', ');
+}
+
 /** Linha de rascunho: "10/12/2026 | dom 514501 | Morro 42 FDS | texto do relato". */
 export function rascunhoDaLinha(t: string): { data: string; cod: string; relato: string } | null {
   const partes = t.split('|').map((p) => p.trim());
@@ -112,7 +144,13 @@ export function lerVdsDoTexto(texto: string, familias: Familia[], visitas: Visit
         continue;
       }
       vistas.add(chave);
-      const vd: VdDoTexto = { familia, data: rasc.data, desfecho: 'realizada', motivo: motivoPadrao, presentes: [], linha: t, relato: rasc.relato };
+      // O relato diz se foi ausência ou recusa, quem estava (pelo nome) e sobre o que orientou.
+      const desfecho = desfechoDoRelato(rasc.relato);
+      const presentes = desfecho === 'realizada' || desfecho === 'ausente_realizada' ? pessoasCitadas(rasc.relato, familia) : [];
+      const vd: VdDoTexto = {
+        familia, data: rasc.data, desfecho, motivo: motivoPadrao, presentes, linha: t, relato: rasc.relato,
+        orientacoes: temasDoRelato(rasc.relato),
+      };
       const ja = visitas.find((v) => v.familiaId === familia.id && v.data === rasc.data);
       if (ja) r.jaEstavam.push({ vd, visita: ja });
       else r.novas.push(vd);

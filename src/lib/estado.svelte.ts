@@ -26,7 +26,7 @@ import { EDICAO_BASICA } from './edicao';
 import type { VdDoTexto } from './importar-vds-texto';
 import { sugerirDesfecho } from './desfecho';
 import type { Previa } from './importar-sv';
-import type { SugestaoDasVDs } from './anotacoes';
+import { OBS_RASCUNHO, type SugestaoDasVDs } from './anotacoes';
 import type { Contexto } from './acompanhamento';
 import type { Comparacao } from './atualizar-cadastro';
 import { ORIGEM_APA } from './equipe';
@@ -297,16 +297,17 @@ export const trazerVdsDoTexto = (novas: VdDoTexto[], jaLancadas: boolean, marcar
         familiaId: n.familia.id,
         data: n.data,
         presentes: n.presentes,
-        conversouComFamilia: n.desfecho === 'realizada' && !n.presentes.length,
+        // Rascunho com relato: quem escreveu conversou com a família (o desfecho fica o que o relato disse).
+        conversouComFamilia: n.desfecho === 'realizada' && (!n.presentes.length || !!n.relato),
         desfecho: n.desfecho,
         motivo: n.motivo,
         compartilhadaCom: '',
         sinais: {},
-        orientacoes: n.relato ? 'dengue' : '',
+        orientacoes: n.orientacoes ?? '',
         relato: n.relato ?? '',
         lancadaNoFast: jaLancadas,
         ...(jaLancadas ? { lancadaEm: quando } : {}),
-        observacao: n.relato ? 'Rascunho trazido de arquivo (conferir antes de lançar no Fast).' : 'Trazida do SBCD (texto colado).',
+        observacao: n.relato ? OBS_RASCUNHO : 'Trazida do SBCD (texto colado).',
         atualizadoEm: quando,
         criadaEm: quando,
       });

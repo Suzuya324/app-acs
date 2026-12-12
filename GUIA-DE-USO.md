@@ -356,6 +356,11 @@ pacientes, deixe o ditado **offline**, para o áudio não ir para servidores:
   repete) e as linhas sem casa reconhecida (ex.: número com várias casas; registre essas pela busca).
 - **"Essas VDs já estão no sistema oficial"** (já vem marcado): entram como **lançadas**, fora da fila do Fast.
   Colar o mesmo texto de novo não duplica nada.
+- **Rascunhos com relato pronto** (`data | dom código | casa | relato`): o app lê o relato para saber **quem
+  estava** (nome de quem mora na casa; "ausente", "trabalhando" ou "na escola" logo depois do nome fica de
+  fora), se foi **ninguém em casa** ou **recusa**, e os **temas de orientação** (dengue, vacinas, remédios,
+  exames, consultas, alimentação). Confira na VD antes de lançar. O texto desses relatos também passa a
+  alimentar as fichas (condições, remédios, P.A., casos), como as VDs feitas no app.
 
 ## 6c. App separado para colegas testarem ("VDs básico")
 
