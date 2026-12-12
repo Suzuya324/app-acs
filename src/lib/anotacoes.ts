@@ -78,13 +78,15 @@ export function sugestoesDaAnotacao(texto: string, m: Morador): Sugestao[] {
 
 /** Observação que o importador põe nas VDs trazidas do Sistema de Visitas (o relato delas foi escrito pelo ACS). */
 export const OBS_SISTEMA_DE_VISITAS = 'Trazida do Sistema de Visitas.';
+/** Observação que o importador põe nos rascunhos com relato pronto (o relato deles também foi escrito pelo ACS). */
+export const OBS_RASCUNHO = 'Rascunho trazido de arquivo (conferir antes de lançar no Fast).';
 
 /**
  * O que o próprio ACS escreveu na VD: o relato das VDs trazidas do Sistema de Visitas ou a observação
  * das VDs feitas no app. O relato montado pelo app fica de fora (os temas de orientação dariam falso alarme).
  */
 export function textoEscritoDaVD(v: Visita): string {
-  if (v.observacao?.includes('Sistema de Visitas')) return v.relato?.trim() ?? '';
+  if (v.observacao?.includes('Sistema de Visitas') || v.observacao?.startsWith(OBS_RASCUNHO.slice(0, 20))) return v.relato?.trim() ?? '';
   return v.observacao?.trim() ?? '';
 }
 
@@ -135,6 +137,28 @@ export function trechosDaPessoa(texto: string, m: Morador, f: Familia): string[]
     if (x.id === m.id) trechos.push(texto.slice(x.i, mencoes[k + 1]?.i ?? texto.length));
   });
   return trechos.map((t) => t.trim()).filter(Boolean);
+}
+
+/** Logo depois do nome: a pessoa não estava ("Pedro ausente", "Rita está trabalhando", "o filho na escola"). */
+const NAO_ESTAVA = /^\s*[,(-]?\s*(?:(?:est(?:a|ava)|que esta|que estava)\s+)?(?:ausente|nao estava|no trabalho|trabalhando|na escola|na creche|viajando|internad[oa]|no hospital|fora de casa|dormindo)\b/;
+
+/**
+ * Quem da casa aparece pelo nome no texto (moradores que moram lá), para marcar como presente. Nome seguido de
+ * "ausente", "trabalhando", "na escola"… fica de fora. Só procura palavras, no aparelho.
+ */
+export function pessoasCitadas(texto: string, f: Familia): string[] {
+  const baixo = semAcento(texto);
+  const moram = new Set(f.moradores.filter((m) => m.situacao === 'mora').map((m) => m.id));
+  const ids: string[] = [];
+  for (const n of nomesDaCasa(f)) {
+    if (!moram.has(n.id) || ids.includes(n.id)) continue;
+    for (const x of baixo.matchAll(new RegExp(n.fonte, 'g'))) {
+      if (NAO_ESTAVA.test(baixo.slice((x.index ?? 0) + x[0].length))) continue;
+      ids.push(n.id);
+      break;
+    }
+  }
+  return ids;
 }
 
 /** "12/08/2026 Agente" → "2026-08-12". */

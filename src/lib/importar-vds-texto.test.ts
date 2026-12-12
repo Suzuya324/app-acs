@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { desfechoDaLinha, lerVdsDoTexto, rascunhoDaLinha } from './importar-vds-texto';
+import { desfechoDaLinha, desfechoDoRelato, lerVdsDoTexto, rascunhoDaLinha, temasDoRelato } from './importar-vds-texto';
 import type { Familia, Visita } from './tipos';
 
 // Tudo inventado.
@@ -85,5 +85,31 @@ describe('rascunhos com relato pronto (data | dom código | casa | relato)', () 
   });
   it('linha comum (sem barra) não vira rascunho', () => {
     expect(rascunhoDaLinha('03/11/2026 0000.04.015 JOANA')).toBeNull();
+  });
+});
+
+describe('rascunhos: o relato diz quem estava, o desfecho e as orientações', () => {
+  const comCod = casas.map((c, i) => ({ ...c, codSbcd: String(1000 + i) }));
+  const lerR = (t: string) => lerVdsDoTexto(t, comCod, [], MOTIVOS, 'Outros');
+  it('marca como presente quem aparece pelo nome (e não quem estava ausente)', () => {
+    const r = lerR('10/12/2026 | dom 1000 | Acácias 90 | Joana orientada sobre vacinas e consultas. Pedro ausente, no trabalho.');
+    expect(r.novas[0].presentes).toEqual(['a-0']);
+    expect(r.novas[0].desfecho).toBe('realizada');
+    expect(r.novas[0].orientacoes).toBe('vacinas, consultas');
+  });
+  it('"ninguém em casa" e "recusou" viram ausência e recusa, sem presentes', () => {
+    const r = lerR([
+      '10/12/2026 | dom 1000 | Acácias 90 | Ninguém em casa, deixado aviso na porta. Joana passa amanhã.',
+      '10/12/2026 | dom 1001 | Acácias 30 | Moradora recusou a visita, disse que não tem tempo.',
+    ].join('\n'));
+    expect(r.novas.map((v) => `${v.desfecho} [${v.presentes.join(',')}]`)).toEqual(['ausencia_completa []', 'recusa []']);
+  });
+  it('"filho ausente" não é ausência da família', () => {
+    expect(desfechoDoRelato('Mãe orientada, filho ausente na hora da visita.')).toBe('realizada');
+  });
+  it('temas: dengue pelo foco ou água parada; nada quando não fala de tema', () => {
+    expect(temasDoRelato('Realizada ação rápida de combate à dengue. Moradores orientados.')).toBe('dengue');
+    expect(temasDoRelato('Verificado quintal sem água parada.')).toBe('dengue');
+    expect(temasDoRelato('Família bem, sem queixas.')).toBe('');
   });
 });
