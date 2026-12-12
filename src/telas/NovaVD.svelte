@@ -331,6 +331,12 @@
       presentes = [...presentes, ...novos];
       feito.push(`${l.presentes.length === 1 ? '1 pessoa marcada' : `${l.presentes.length} pessoas marcadas`} como presente`);
     }
+    if (l.desfecho === 'realizada' && !l.presentes.length && !presentes.length && l.observacao) {
+      // Falou da família sem citar ninguém ("família bem, sem queixas"): alguém atendeu e respondeu por todos.
+      recusou = false;
+      conversou = true;
+      feito.push('conversou com a família');
+    }
     const nomeDe = (id: string) => ativos.find((m) => m.id === id)?.nome.split(' ')[0] ?? '';
     const vazios = { pa: '', temperatura: '', peso: '', altura: '', glicemia: '' };
     for (const [id, s] of Object.entries(l.sinais)) {
