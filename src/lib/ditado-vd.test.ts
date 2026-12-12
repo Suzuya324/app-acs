@@ -49,7 +49,9 @@ describe('ditado que preenche a VD', () => {
     expect(l.anotacoes.a).not.toContain('Beto');
     expect(l.temas).toContain('dengue');
     expect(l.temas).toContain('medicações');
-    expect(l.observacao).toBe('Orientei sobre a dengue. Caio na escola.');
+    expect(l.observacao).toBe('Caio na escola.');
+    expect(l.anotacoes.a).toBe('Ana, tomando a losartana.');
+    expect(l.anotacoes.b).toBe('Beto, falta remédio.');
     expect(l.desfecho).toBe('realizada');
   });
   it('quem mora sozinho fica com os sinais ditos sem nome', () => {
@@ -66,6 +68,16 @@ describe('ditado que preenche a VD', () => {
     const f = casa([ana, beto]);
     expect(lerDitado('Casa fechada, ninguém em casa.', f)).toMatchObject({ desfecho: 'ausencia_completa', presentes: [] });
     expect(lerDitado('Ana recusou a visita.', f)).toMatchObject({ desfecho: 'recusa', presentes: [] });
+  });
+  it('frases da casa depois do nome vão para a observação', () => {
+    const l = lerDitado('Ana com tontura. Está sem dormir. Entreguei a guia do exame. Família bem.', casa([ana, beto]));
+    expect(l.anotacoes.a).toBe('Ana com tontura. Está sem dormir.');
+    expect(l.observacao).toBe('Entreguei a guia do exame. Família bem.');
+  });
+  it('quem só teve o sinal citado não ganha anotação vazia', () => {
+    const l = lerDitado('Beto pa 120x80.', casa([ana, beto]));
+    expect(l.sinais.b).toEqual({ pa: '120/80' });
+    expect(l.anotacoes.b).toBeUndefined();
   });
   it('texto sem nome vira observação', () => {
     const l = lerDitado('Família bem, sem queixas.', casa([ana, beto]));
