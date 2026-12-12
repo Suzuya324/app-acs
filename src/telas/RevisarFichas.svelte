@@ -1,27 +1,38 @@
 <script lang="ts">
   import Icone from '../componentes/Icone.svelte';
   import { sugestoesDasVDs, type SugestaoDasVDs } from '../lib/anotacoes';
-  import { formatarData } from '../lib/datas';
+  import { sugestoesDaCasa, type SugestaoDaCasaAchada } from '../lib/dados-da-casa';
+  import { formatarData, hojeISO } from '../lib/datas';
   import { aplicarSugestoesDasVDs, app, enderecoCurto, mostrarAviso, mostrarSugestoesEscondidas } from '../lib/estado.svelte';
   import { ir, voltar } from '../lib/rotas.svelte';
   import type { Familia } from '../lib/tipos';
 
   const lista = $derived(sugestoesDasVDs(app.familias, app.visitas, app.casos, app.config.sugestoesEscondidas ?? []));
+  /** Dados da casa: telefone, situação da casa e pessoa nova para cadastrar. */
+  const daCasa = $derived(sugestoesDaCasa(app.familias, app.visitas, app.casos, hojeISO(), app.config.sugestoesEscondidas ?? []));
+  const total = $derived(lista.length + daCasa.length);
   /** O que o ACS tocou em cada sugestão: atualizar a ficha ou "não é". */
   let decisao = $state<Record<string, 'sim' | 'nao'>>({});
   let salvando = $state(false);
 
   const porCasa = $derived.by(() => {
-    const mapa = new Map<string, { familia: Familia; itens: SugestaoDasVDs[] }>();
+    const mapa = new Map<string, { familia: Familia; itens: SugestaoDasVDs[]; daCasa: SugestaoDaCasaAchada[] }>();
     for (const s of lista) {
-      const c = mapa.get(s.familia.id) ?? { familia: s.familia, itens: [] };
+      const c = mapa.get(s.familia.id) ?? { familia: s.familia, itens: [], daCasa: [] };
       c.itens.push(s);
+      mapa.set(s.familia.id, c);
+    }
+    for (const s of daCasa) {
+      const c = mapa.get(s.familia.id) ?? { familia: s.familia, itens: [], daCasa: [] };
+      c.daCasa.push(s);
       mapa.set(s.familia.id, c);
     }
     return [...mapa.values()].sort((a, b) => enderecoCurto(a.familia).localeCompare(enderecoCurto(b.familia), 'pt-BR', { numeric: true }));
   });
   const confirmadas = $derived(lista.filter((s) => decisao[s.chave] === 'sim'));
-  const naoE = $derived(lista.filter((s) => decisao[s.chave] === 'nao').map((s) => s.chave));
+  const confirmadasCasa = $derived(daCasa.filter((s) => decisao[s.chave] === 'sim' && s.sugestao.tipo !== 'pessoaNova'));
+  const naoE = $derived([...lista, ...daCasa].filter((s) => decisao[s.chave] === 'nao').map((s) => s.chave));
+  const nConfirmadas = $derived(confirmadas.length + confirmadasCasa.length);
   const escondidas = $derived((app.config.sugestoesEscondidas ?? []).filter((k) => !/\|[prc]-/.test(k)).length);
 
   function tocar(chave: string, valor: 'sim' | 'nao') {
@@ -30,7 +41,11 @@
   }
 
   /** Marca "Atualizar" em todas as sugestões da casa (as marcadas "Não é" ficam como estão). Tocar de novo desmarca. */
-  function todasDaCasa(itens: SugestaoDasVDs[]) {
+  type Item = { chave: string; sugestao: { tipo: string } };
+  /** O que dá para marcar "Atualizar" numa casa ("pessoa nova" se faz pelo cadastro, não aqui). */
+  const marcaveis = (casa: { itens: SugestaoDasVDs[]; daCasa: SugestaoDaCasaAchada[] }): Item[] =>
+    [...casa.daCasa.filter((s) => s.sugestao.tipo !== 'pessoaNova'), ...casa.itens];
+  function todasDaCasa(itens: Item[]) {
     const abertas = itens.filter((s) => decisao[s.chave] !== 'nao');
     const todas = abertas.every((s) => decisao[s.chave] === 'sim');
     for (const s of abertas) {
@@ -38,14 +53,14 @@
       else decisao[s.chave] = 'sim';
     }
   }
-  const todasMarcadas = (itens: SugestaoDasVDs[]) => itens.filter((s) => decisao[s.chave] !== 'nao').every((s) => decisao[s.chave] === 'sim');
+  const todasMarcadas = (itens: Item[]) => itens.filter((s) => decisao[s.chave] !== 'nao').every((s) => decisao[s.chave] === 'sim');
 
   async function salvar() {
-    if (!confirmadas.length && !naoE.length) return;
+    if (!nConfirmadas && !naoE.length) return;
     salvando = true;
     try {
-      const n = new Set(confirmadas.map((s) => s.morador.id)).size;
-      await aplicarSugestoesDasVDs($state.snapshot(confirmadas) as SugestaoDasVDs[], naoE);
+      const n = new Set([...confirmadas.map((s) => s.morador.id), ...confirmadasCasa.map((s) => s.familia.id)]).size;
+      await aplicarSugestoesDasVDs($state.snapshot(confirmadas) as SugestaoDasVDs[], naoE, $state.snapshot(confirmadasCasa) as SugestaoDaCasaAchada[]);
       mostrarAviso(n ? `${n} ${n === 1 ? 'ficha atualizada' : 'fichas atualizadas'} ✓` : 'Pronto ✓');
       decisao = {};
     } finally {
@@ -61,17 +76,18 @@
 <h1>Atualizar fichas pelas VDs já feitas</h1>
 <p class="suave">
   Li o que você já escreveu: as VDs (os relatos trazidos do Sistema de Visitas e as observações das VDs do app), os relatos
-  antigos e os casos. Abaixo está o que daria para atualizar na ficha de cada pessoa. <strong>Nada muda sem você tocar em
+  antigos e os casos. Abaixo está o que daria para atualizar na ficha de cada pessoa e da casa (telefone, situação
+  da casa, pessoa nova para cadastrar). <strong>Nada muda sem você tocar em
   “Atualizar”.</strong>
 </p>
 
-{#if !lista.length}
+{#if !total}
   <section class="cartao destaque">
     <p><strong>Nada novo para atualizar.</strong> As fichas já estão de acordo com o que foi escrito nas VDs.</p>
   </section>
 {:else}
   <section class="cartao destaque">
-    <p><strong>{lista.length}</strong> {lista.length === 1 ? 'atualização encontrada' : 'atualizações encontradas'} em {porCasa.length} {porCasa.length === 1 ? 'casa' : 'casas'}.</p>
+    <p><strong>{total}</strong> {total === 1 ? 'atualização encontrada' : 'atualizações encontradas'} em {porCasa.length} {porCasa.length === 1 ? 'casa' : 'casas'}.</p>
     <p class="suave pequeno">
       Toque em <strong>Atualizar</strong> no que estiver certo e em <strong>Não é</strong> no que estiver errado (não aparece mais).
       Para aceitar tudo de uma casa, use <strong>Atualizar as N</strong> ao lado do endereço (leia antes: nada é salvo sem
@@ -83,12 +99,35 @@
     <section class="cartao">
       <div class="topo-casa">
         <button class="item-link casa" onclick={() => ir(`familia/${casa.familia.id}`)}>{enderecoCurto(casa.familia)}</button>
-        {#if casa.itens.length > 1 && casa.itens.some((s) => decisao[s.chave] !== 'nao')}
-          <button class="botao secundario pequeno" aria-pressed={todasMarcadas(casa.itens)} onclick={() => todasDaCasa(casa.itens)}>
-            {todasMarcadas(casa.itens) ? '✓ Todas marcadas' : `Atualizar as ${casa.itens.filter((s) => decisao[s.chave] !== 'nao').length}`}
+        {#if marcaveis(casa).length > 1 && marcaveis(casa).some((s) => decisao[s.chave] !== 'nao')}
+          <button class="botao secundario pequeno" aria-pressed={todasMarcadas(marcaveis(casa))} onclick={() => todasDaCasa(marcaveis(casa))}>
+            {todasMarcadas(marcaveis(casa)) ? '✓ Todas marcadas' : `Atualizar as ${marcaveis(casa).filter((s) => decisao[s.chave] !== 'nao').length}`}
           </button>
         {/if}
       </div>
+      {#each casa.daCasa as s (s.chave)}
+        <div class="sugestao" class:sim={decisao[s.chave] === 'sim'} class:nao={decisao[s.chave] === 'nao'}>
+          <p class="titulo"><strong>{s.texto}</strong></p>
+          {#each s.provas as p (p.frase)}
+            <div class="prova">
+              <span class="suave pequeno">{p.origem}</span>
+              <p>“{curto(p.frase)}”</p>
+            </div>
+          {/each}
+          <div class="linha-botoes">
+            {#if s.sugestao.tipo === 'pessoaNova'}
+              <button class="botao pequeno" onclick={() => ir(`morador/${s.familia.id}/novo`)}>Cadastrar</button>
+            {:else}
+              <button class="botao pequeno" class:secundario={decisao[s.chave] !== 'sim'} aria-pressed={decisao[s.chave] === 'sim'} onclick={() => tocar(s.chave, 'sim')}>
+                {decisao[s.chave] === 'sim' ? '✓ ' : ''}Atualizar
+              </button>
+            {/if}
+            <button class="botao pequeno" class:secundario={decisao[s.chave] !== 'nao'} aria-pressed={decisao[s.chave] === 'nao'} onclick={() => tocar(s.chave, 'nao')}>
+              {decisao[s.chave] === 'nao' ? '✕ ' : ''}Não é
+            </button>
+          </div>
+        </div>
+      {/each}
       {#each casa.itens as s (s.chave)}
         <div class="sugestao" class:sim={decisao[s.chave] === 'sim'} class:nao={decisao[s.chave] === 'nao'}>
           <p class="titulo"><strong>{s.sugestao.texto}</strong></p>
@@ -116,9 +155,9 @@
   {/each}
 
   <div class="rodape">
-    <button class="botao largo" disabled={salvando || (!confirmadas.length && !naoE.length)} onclick={salvar}>
-      {#if confirmadas.length || naoE.length}
-        Salvar ({confirmadas.length} {confirmadas.length === 1 ? 'atualização' : 'atualizações'}{naoE.length ? `, ${naoE.length} “não é”` : ''})
+    <button class="botao largo" disabled={salvando || (!nConfirmadas && !naoE.length)} onclick={salvar}>
+      {#if nConfirmadas || naoE.length}
+        Salvar ({nConfirmadas} {nConfirmadas === 1 ? 'atualização' : 'atualizações'}{naoE.length ? `, ${naoE.length} “não é”` : ''})
       {:else}
         Toque em Atualizar ou Não é
       {/if}

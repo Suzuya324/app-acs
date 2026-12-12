@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icone from '../componentes/Icone.svelte';
   import { aConfirmar } from '../lib/bloco4';
+  import { sugestoesDaCasa } from '../lib/dados-da-casa';
   import { formatarData, hojeISO } from '../lib/datas';
   import { sugestoesDasVDs } from '../lib/anotacoes';
   import { listarPendencias } from '../lib/pendencias';
@@ -11,7 +12,10 @@
 
   const hoje = hojeISO();
   const r = $derived(aConfirmar(app.familias, contextoAcompanhamento()));
-  const fichas = $derived(sugestoesDasVDs(app.familias, app.visitas, app.casos, app.config.sugestoesEscondidas ?? []).length);
+  const fichas = $derived(
+    sugestoesDasVDs(app.familias, app.visitas, app.casos, app.config.sugestoesEscondidas ?? []).length +
+      sugestoesDaCasa(app.familias, app.visitas, app.casos, hoje, app.config.sugestoesEscondidas ?? []).length,
+  );
   const faltam = $derived(listarPendencias(app.familias).length);
   let ocupado = $state(false);
 
