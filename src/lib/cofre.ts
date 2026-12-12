@@ -1,6 +1,7 @@
 // O "cofre": cria, abre (com o PIN) e grava os dados criptografados.
 import type { Armazenamento } from './armazenamento';
 import { bytesAleatorios, cifrar, decifrar, derivarChave, ITERACOES_PADRAO, type Cifrado } from './cripto';
+import type { InfoDigital } from './digital';
 import type { ItemLixeira } from './lixeira';
 import type { Prioritario } from './prioritarios';
 import type { Alteracao, Caso, Config, Familia, RascunhoVD, Revisita, Visita } from './tipos';
@@ -78,7 +79,8 @@ export class Cofre {
     const sal = bytesAleatorios(16);
     const chave = await derivarChave(pin, sal, this.iteracoes);
     const info: InfoCofre = { versao: 1, sal, iteracoes: this.iteracoes, verificador: await cifrar(chave, VERIFICADOR) };
-    const itens: Record<string, unknown> = { cofre: info, tentativas: { erros: 0, ultimoErro: 0 } };
+    // PIN novo: a digital guardava o PIN antigo, então é desligada (liga de novo em Ajustes).
+    const itens: Record<string, unknown> = { cofre: info, tentativas: { erros: 0, ultimoErro: 0 }, digital: null };
     for (const p of PARTES) itens[chaveParte(p)] = await cifrar(chave, dados[p] ?? (p === 'config' || p === 'rascunho' ? null : []));
     for (const e of EXTRAS) itens[chaveExtra(e)] = extras[e] == null ? null : await cifrar(chave, extras[e]);
     await this.armaz.gravar(itens);
@@ -101,6 +103,17 @@ export class Cofre {
   async gravarExtra(e: Extra, valor: unknown): Promise<void> {
     if (!this.chave) throw new Error('Cofre trancado');
     await this.armaz.gravar({ [chaveExtra(e)]: valor == null ? null : await cifrar(this.chave, valor) });
+  }
+
+  /** "Abrir com a digital" (ou null, se desligado). Fica fora do cofre: é usado para abrir o cofre. */
+  async lerDigital(): Promise<InfoDigital | null> {
+    return (await this.armaz.ler<InfoDigital | null>('digital')) ?? null;
+  }
+
+  /** Liga (com o PIN já conferido) ou desliga a digital. Só com o cofre aberto. */
+  async gravarDigital(info: InfoDigital | null): Promise<void> {
+    if (!this.chave) throw new Error('Cofre trancado');
+    await this.armaz.gravar({ digital: info });
   }
 
   async tentativas(): Promise<Tentativas> {

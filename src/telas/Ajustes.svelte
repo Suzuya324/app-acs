@@ -24,6 +24,7 @@
   import { ir } from '../lib/rotas.svelte';
   import { FRASES_PADRAO, lerFrasesProprias } from '../lib/frases-prontas';
   import Sincronizacao from '../componentes/Sincronizacao.svelte';
+  import AjusteDigital from '../componentes/AjusteDigital.svelte';
   import type { Desfecho } from '../lib/tipos';
 
   const hoje = hojeISO();
@@ -459,6 +460,8 @@
     <button class="botao largo" onclick={mudarPin} disabled={trocando}>{trocando ? 'Trocando…' : 'Trocar PIN'}</button>
   </details>
 </section>
+
+<AjusteDigital />
 
 <!-- NOMES DO FAST -->
 <section class="cartao">

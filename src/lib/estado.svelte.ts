@@ -22,9 +22,10 @@ import {
 } from './lixeira';
 import { gerarRelato } from './relato';
 import { lerBloqueios, marcarSessao, registrarBloqueio, sessaoEstavaAberta, type Bloqueio, type MotivoBloqueio } from './bloqueios';
-import { EDICAO_BASICA } from './edicao';
+import { EDICAO_BASICA, NOME_APP } from './edicao';
 import type { VdDoTexto } from './importar-vds-texto';
 import { sugerirDesfecho } from './desfecho';
+import { cadastrarDigital, pinPelaDigital } from './digital';
 import type { Previa } from './importar-sv';
 import { OBS_RASCUNHO, type SugestaoDasVDs } from './anotacoes';
 import type { Contexto } from './acompanhamento';
@@ -379,6 +380,32 @@ async function gravar(partes: Partial<Dados>) {
 export function salvarConfig() {
   app.config.alteradaEm = new Date().toISOString();
   return gravar({ config: app.config });
+}
+
+/** A digital está ligada neste aparelho? */
+export async function digitalLigada(): Promise<boolean> {
+  return !!(await cofre.lerDigital());
+}
+
+/** Liga "abrir com a digital": confere o PIN e cadastra a digital do celular. */
+export async function ligarDigital(pin: string): Promise<'ok' | 'pin'> {
+  if (!(await cofre.conferirPin(pin))) return 'pin';
+  await cofre.gravarDigital(await cadastrarDigital(pin, NOME_APP));
+  return 'ok';
+}
+
+export async function desligarDigital() {
+  await cofre.gravarDigital(null);
+}
+
+/**
+ * Abre com a digital: o celular pede o dedo, devolve o segredo, o app desembaralha o PIN e abre como sempre
+ * (contando erro e espera como no PIN digitado).
+ */
+export async function desbloquearComDigital(): Promise<ResultadoDesbloqueio> {
+  const info = await cofre.lerDigital();
+  if (!info) return { ok: false, esperar: 0, erros: 0 };
+  return desbloquear(await pinPelaDigital(info));
 }
 
 export async function trocarPin(novoPin: string) {
