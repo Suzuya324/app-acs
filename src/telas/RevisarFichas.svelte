@@ -29,6 +29,17 @@
     else decisao[chave] = valor;
   }
 
+  /** Marca "Atualizar" em todas as sugestões da casa (as marcadas "Não é" ficam como estão). Tocar de novo desmarca. */
+  function todasDaCasa(itens: SugestaoDasVDs[]) {
+    const abertas = itens.filter((s) => decisao[s.chave] !== 'nao');
+    const todas = abertas.every((s) => decisao[s.chave] === 'sim');
+    for (const s of abertas) {
+      if (todas) delete decisao[s.chave];
+      else decisao[s.chave] = 'sim';
+    }
+  }
+  const todasMarcadas = (itens: SugestaoDasVDs[]) => itens.filter((s) => decisao[s.chave] !== 'nao').every((s) => decisao[s.chave] === 'sim');
+
   async function salvar() {
     if (!confirmadas.length && !naoE.length) return;
     salvando = true;
@@ -63,13 +74,21 @@
     <p><strong>{lista.length}</strong> {lista.length === 1 ? 'atualização encontrada' : 'atualizações encontradas'} em {porCasa.length} {porCasa.length === 1 ? 'casa' : 'casas'}.</p>
     <p class="suave pequeno">
       Toque em <strong>Atualizar</strong> no que estiver certo e em <strong>Não é</strong> no que estiver errado (não aparece mais).
-      O que você não tocar fica para depois.
+      Para aceitar tudo de uma casa, use <strong>Atualizar as N</strong> ao lado do endereço (leia antes: nada é salvo sem
+      o botão de baixo). O que você não tocar fica para depois.
     </p>
   </section>
 
   {#each porCasa as casa (casa.familia.id)}
     <section class="cartao">
-      <button class="item-link casa" onclick={() => ir(`familia/${casa.familia.id}`)}>{enderecoCurto(casa.familia)}</button>
+      <div class="topo-casa">
+        <button class="item-link casa" onclick={() => ir(`familia/${casa.familia.id}`)}>{enderecoCurto(casa.familia)}</button>
+        {#if casa.itens.length > 1 && casa.itens.some((s) => decisao[s.chave] !== 'nao')}
+          <button class="botao secundario pequeno" aria-pressed={todasMarcadas(casa.itens)} onclick={() => todasDaCasa(casa.itens)}>
+            {todasMarcadas(casa.itens) ? '✓ Todas marcadas' : `Atualizar as ${casa.itens.filter((s) => decisao[s.chave] !== 'nao').length}`}
+          </button>
+        {/if}
+      </div>
       {#each casa.itens as s (s.chave)}
         <div class="sugestao" class:sim={decisao[s.chave] === 'sim'} class:nao={decisao[s.chave] === 'nao'}>
           <p class="titulo"><strong>{s.sugestao.texto}</strong></p>
@@ -120,6 +139,12 @@
   }
   .casa {
     font-weight: 700;
+  }
+  .topo-casa {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     margin-bottom: 8px;
   }
   .sugestao {

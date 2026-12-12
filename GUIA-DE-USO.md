@@ -308,6 +308,8 @@ Nada é apagado: vale sempre a alteração mais recente. A tela inicial mostra
   aviso na aba Prioritários). O app lê o que você já escreveu (relatos trazidos do Sistema de Visitas,
   observações das VDs e casos) e mostra o que daria para atualizar, com a frase de onde tirou. Toque em
   **Atualizar** no que estiver certo e em **Não é** no que estiver errado (não aparece mais) → **Salvar**.
+  Casa com várias sugestões: o botão **"Atualizar as N"**, ao lado do endereço, marca todas de uma vez (as
+  marcadas "Não é" ficam de fora; tocar de novo desmarca). Leia antes de tocar em **Salvar**.
 - **Como usar:** Ajustes → "Como usar o app" tem o passo a passo dentro do próprio app.
 
 ---
