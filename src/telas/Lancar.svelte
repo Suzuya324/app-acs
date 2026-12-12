@@ -1,6 +1,6 @@
 <script lang="ts">
   // Lançar no Fast em sequência: uma VD por vez, na ordem do Fast.
-  // 1) copiar prontuário  2) copiar relato  3) "Lancei, próxima".
+  // 1) copiar prontuário  2) copiar relato  3) "Lancei, próxima" (que já copia o prontuário da próxima).
   import { untrack } from 'svelte';
   import Desfecho from '../componentes/Desfecho.svelte';
   import Icone from '../componentes/Icone.svelte';
@@ -30,16 +30,29 @@
     if (ok) copiou = { ...copiou, [oque]: true };
     mostrarAviso(ok ? (oque === 'pront' ? 'Prontuário copiado' : oque === 'data' ? `Data ${texto} copiada` : 'Relato copiado') : 'Não consegui copiar.');
   }
+  /**
+   * Passa para a próxima VD e já copia o prontuário dela (um toque a menos por VD). A cópia começa no mesmo
+   * toque, antes de salvar, porque o celular só deixa copiar logo depois de um toque.
+   */
   function proxima() {
+    const prox = app.visitas.find((v) => v.id === ids[i + 1]);
+    const pront = prox ? (familiaPorId(prox.familiaId)?.prontuario ?? '') : '';
     i++;
     copiou = { pront: false, relato: false, data: false };
     window.scrollTo(0, 0);
+    if (pront) {
+      void copiarTexto(pront).then((ok) => {
+        if (ok) copiou = { ...copiou, pront: true };
+        mostrarAviso(ok ? `Prontuário da próxima já copiado: ${pront}` : 'Não consegui copiar o prontuário da próxima.');
+      });
+    }
   }
   async function lancei() {
     if (!visita) return;
-    await marcarLancada(visita.id, true);
-    lancadas++;
+    const id = visita.id;
     proxima();
+    await marcarLancada(id, true);
+    lancadas++;
   }
 </script>
 
@@ -103,6 +116,7 @@
       <span class="num">3</span>
       <div class="corpo">
         <button class="botao lancei" onclick={lancei}><Icone nome="ok" /> Lancei no Fast, próxima</button>
+        <span class="suave pequeno">O prontuário da próxima já vai copiado: é só colar no Fast.</span>
         <button class="botao secundario pequeno" onclick={proxima}>Pular esta (fica na fila)</button>
       </div>
     </div>
