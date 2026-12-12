@@ -322,6 +322,20 @@ pacientes, deixe o ditado **offline**, para o áudio não ir para servidores:
 - **iPhone:** Ajustes → Geral → Teclado → use o ditado **no dispositivo** (modelos mais novos).
 - **Para conferir:** ligue o **modo avião** e tente ditar. Se funcionar, está offline.
 
+**Ditar a VD inteira de uma vez.** Na Nova VD, o primeiro quadro é **Ditar tudo de uma vez**. Fale a
+visita do seu jeito, citando as pessoas pelo nome, e toque em **Preencher a VD**. Exemplo: "Maria
+pressão 13 por 8, tomando a losartana. José dextro 140, falta remédio. Orientei sobre a dengue." O app:
+- marca como presente quem você citou (quem vem com "na escola", "trabalhando", "ausente" fica de fora);
+- põe P.A. ("13 por 8" vira 130/80), glicemia/dextro/HGT, temperatura, peso e altura de quem foi citado.
+  Se só uma pessoa estava, os sinais ditos sem nome vão para ela;
+- abre a anotação de cada pessoa com o que você falou dela (e as sugestões de remédio, condição etc. aparecem
+  como sempre, para confirmar);
+- põe na observação o que não é de ninguém em especial e marca as orientações (dengue, vacinas, remédios…);
+- "casa fechada" ou "ninguém em casa" marca ausência; "recusou a visita" marca recusa.
+
+Ele **só completa**: não apaga nem troca o que já estava preenchido. Uma linha mostra o que foi posto; confira
+os campos antes de salvar. Tudo é lido no próprio celular, sem internet.
+
 ---
 
 ## 6b. O app trancou ou "saiu sozinho"? Aparelho que você não usa mais?

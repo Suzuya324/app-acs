@@ -26,7 +26,7 @@
       <li><strong>Buscar</strong> → digite a rua e o número (“ac 90”, “ac 30 casa 2”), um nome (pode errar uma letra), o prontuário, o telefone, a data de nascimento ou o ponto de referência.</li>
       <li>Na família, toque em <strong>Nova VD</strong>. Confira a <strong>data</strong> no topo.</li>
       <li>Toque em <strong>quem estava presente</strong>. O app escolhe o desfecho sozinho (dá para trocar).</li>
-      <li>Se quiser, marque orientações, sinais vitais e escreva uma observação (pode ditar pelo microfone do teclado).</li>
+      <li>Se quiser, marque orientações, sinais vitais e escreva uma observação (pode ditar pelo microfone do teclado). Ou use <strong>Ditar tudo de uma vez</strong>: fale a visita citando as pessoas pelo nome e toque em <strong>Preencher a VD</strong>; o app marca quem estava, os sinais, as anotações e as orientações para você conferir.</li>
       <li><strong>Salvar</strong>. O relato fica pronto na <strong>Fila</strong> (do Fast).</li>
     </ol>
     <p class="suave pequeno">Se sair no meio, a VD fica guardada e aparece no Início como “Visita pela metade”.</p>
