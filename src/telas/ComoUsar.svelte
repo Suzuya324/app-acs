@@ -30,6 +30,7 @@
       <li><strong>Salvar</strong>. O relato fica pronto na <strong>Fila</strong> (do Fast).</li>
     </ol>
     <p class="suave pequeno">Se sair no meio, a VD fica guardada e aparece no Início como “Visita pela metade”.</p>
+    <p class="suave pequeno">Várias casas de uma vez: <strong>Roteiro → Ditar o dia inteiro</strong>. Fale a rua e o número de cada casa e a visita (“número 92” para a próxima da mesma rua); o app separa por casa.</p>
   </details>
 </section>
 

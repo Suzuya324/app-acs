@@ -24,6 +24,7 @@
   import { gerarRelato, juntarNomes, nomesCurtos, separarNomes } from '../lib/relato';
   import { sugestoesDaAnotacao, type Sugestao } from '../lib/anotacoes';
   import { lerDitado } from '../lib/ditado-vd';
+  import { pegarDitadoDaVD } from '../lib/dia-ditado-estado.svelte';
   import { acompanhamentoDaPessoa } from '../lib/acompanhamento';
   import { frases } from '../lib/anotacoes';
   import { frasesParaVD, juntarFrase } from '../lib/frases-prontas';
@@ -373,6 +374,16 @@
     }
     resumoDitado = feito.length ? `Preenchi: ${feito.join('; ')}. Confira abaixo.` : 'Não achei nada para preencher. Tente falar o nome de quem estava e os sinais (ex.: "Maria pressão 13 por 8").';
     if (feito.length) ditado = '';
+  }
+  // Veio do "Ditar o dia inteiro": já abre com o que foi dito desta casa espalhado pelos campos.
+  if (!corrigindo) {
+    const vindo = untrack(() => pegarDitadoDaVD(familiaId));
+    if (vindo)
+      untrack(() => {
+        if (vindo.data) data = vindo.data;
+        ditado = vindo.texto;
+        preencherPeloDitado();
+      });
   }
   function alternarTema(t: string) {
     temas = temas.includes(t) ? temas.filter((x) => x !== t) : [...temas, t];
