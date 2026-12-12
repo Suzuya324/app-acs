@@ -29,6 +29,7 @@ import { cadastrarDigital, pinPelaDigital } from './digital';
 import type { Previa } from './importar-sv';
 import { OBS_RASCUNHO, type SugestaoDasVDs } from './anotacoes';
 import type { Contexto } from './acompanhamento';
+import type { SugestaoDaCasaAchada } from './dados-da-casa';
 import type { Comparacao } from './atualizar-cadastro';
 import { ORIGEM_APA } from './equipe';
 import { ORIGEM_TECNICA } from './tecnica';
@@ -595,8 +596,20 @@ function aplicarAtualizacoesFicha(familiaId: string, data: string, itens: Atuali
  * Revisão das VDs já feitas: aplica nas fichas o que o ACS confirmou e esconde o que ele disse que não é
  * (para não perguntar de novo).
  */
-export const aplicarSugestoesDasVDs = (confirmadas: SugestaoDasVDs[], naoE: string[]) =>
+export const aplicarSugestoesDasVDs = (confirmadas: SugestaoDasVDs[], naoE: string[], daCasa: SugestaoDaCasaAchada[] = []) =>
   comDesfazer('Atualizar fichas pelas VDs', async () => {
+    // Dados da casa (telefone, situação da casa). "Pessoa nova" não muda nada aqui: o ACS cadastra pela ficha.
+    for (const s of daCasa) {
+      const f = app.familias.find((x) => x.id === s.familia.id);
+      if (!f || s.sugestao.tipo === 'pessoaNova') continue;
+      const antes = $state.snapshot(f) as Familia;
+      if (s.sugestao.tipo === 'telefone') f.telefone = s.sugestao.valor;
+      else f.situacaoCasa = s.sugestao.valor;
+      const textos = mudancasFamilia(antes, $state.snapshot(f) as Familia);
+      if (!textos.length) continue;
+      f.atualizadoEm = agora();
+      app.historico.push(...criarAlteracoes(f.id, textos.map((t) => `${t} (pelas VDs já feitas)`)));
+    }
     const porPessoa = new Map<string, { familiaId: string; data: string; item: AtualizacaoFicha }>();
     for (const s of confirmadas) {
       const p = porPessoa.get(s.morador.id) ?? { familiaId: s.familia.id, data: '', item: { moradorId: s.morador.id, grupos: [] } };

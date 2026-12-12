@@ -311,6 +311,11 @@ Nada é apagado: vale sempre a alteração mais recente. A tela inicial mostra
   **Atualizar** no que estiver certo e em **Não é** no que estiver errado (não aparece mais) → **Salvar**.
   Casa com várias sugestões: o botão **"Atualizar as N"**, ao lado do endereço, marca todas de uma vez (as
   marcadas "Não é" ficam de fora; tocar de novo desmarca). Leia antes de tocar em **Salvar**.
+  A mesma tela mostra o que dá para atualizar **na casa**: **telefone** escrito no texto (com "tel",
+  "celular", "whats"…), **situação da casa** (vazia, virou comércio, demolida, em construção, voltou a ter
+  gente; "casa fechada" fica de fora porque na VD quase sempre é só "ninguém em casa") e **pessoa nova**
+  (bebê que nasceu ou alguém que veio morar, nos últimos 4 meses): esta tem o botão **Cadastrar**, que abre
+  o cadastro de morador da casa.
 - **Como usar:** Ajustes → "Como usar o app" tem o passo a passo dentro do próprio app.
 
 ---

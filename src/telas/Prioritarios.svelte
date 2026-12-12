@@ -4,6 +4,7 @@
   import Etiqueta from '../componentes/Etiqueta.svelte';
   import Icone from '../componentes/Icone.svelte';
   import { combina, normalizar } from '../lib/busca';
+  import { sugestoesDaCasa } from '../lib/dados-da-casa';
   import { formatarData, hojeISO } from '../lib/datas';
   import { achadosPeloApp } from '../lib/acompanhamento';
   import { app, contextoAcompanhamento, familiaPorId, mostrarAviso, porNaListaDePrioritarios } from '../lib/estado.svelte';
@@ -45,7 +46,10 @@
   ];
 
   /** Atualizações para as fichas achadas no que já foi escrito nas VDs. */
-  const paraFichas = $derived(sugestoesDasVDs(app.familias, app.visitas, app.casos, app.config.sugestoesEscondidas ?? []).length);
+  const paraFichas = $derived(
+    sugestoesDasVDs(app.familias, app.visitas, app.casos, app.config.sugestoesEscondidas ?? []).length +
+      sugestoesDaCasa(app.familias, app.visitas, app.casos, hoje, app.config.sugestoesEscondidas ?? []).length,
+  );
 
   let filtroEtq = $state<string | null>(null);
   let nivel = $state<'todos' | NivelPrio>('todos');
