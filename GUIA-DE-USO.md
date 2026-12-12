@@ -80,7 +80,8 @@ Nada é apagado: vale sempre a alteração mais recente. A tela inicial mostra
 
 1. No app do PC: **Fila** (do Fast) → **"Lançar em sequência"**.
 2. Para cada VD: **1** Copiar prontuário → cole no Fast; **2** Copiar relato → cole no Fast;
-   **3** confira a data e toque em **"Lancei no Fast, próxima"**.
+   **3** confira a data e toque em **"Lancei no Fast, próxima"**. Esse botão (e o "Pular") já copia o
+   **prontuário da próxima VD**: na próxima, é só colar no Fast e ir direto para o **2**.
 3. Dica: em **Ajustes → Fast**, coloque o endereço do Fast para ter o botão **"Abrir o Fast"**.
 
 ---
@@ -397,6 +398,12 @@ pacientes, deixe o ditado **offline**, para o áudio não ir para servidores:
   **"Já tenho um backup"**.
 - **Celular novo ou dados do navegador apagados?** Abra o link, instale o app de novo e toque em
   **"Já tenho um backup"**.
+- **Abrir com a digital (opcional, vem desligado):** Ajustes → **Abrir com a digital** → digite o PIN →
+  **Ligar a digital** e encoste o dedo. Na tela do PIN aparece **👆 Abrir com a digital**. A digital fica no
+  celular; o app só recebe um código que abre o PIN guardado embaralhado. Atenção: **qualquer digital
+  cadastrada no celular** abre o app, e em alguns celulares a **senha da tela** também serve. Se outra pessoa
+  usa o seu celular, deixe desligado. Ao trocar o PIN, a digital desliga. Só aparece em celulares e navegadores
+  que têm o recurso (Chrome no Android recente, Safari no iPhone recente).
 - **Não** use o app em computador da unidade ou compartilhado.
 - **Não** mande dados de pacientes (nomes, listas, prints) para ninguém, nem para o Claude, nem
   para o GitHub.
