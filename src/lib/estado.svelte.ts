@@ -24,6 +24,7 @@ import { gerarRelato } from './relato';
 import { lerBloqueios, marcarSessao, registrarBloqueio, sessaoEstavaAberta, type Bloqueio, type MotivoBloqueio } from './bloqueios';
 import { EDICAO_BASICA, NOME_APP } from './edicao';
 import type { VdDoTexto } from './importar-vds-texto';
+import { esquecerDitadoDoDia } from './dia-ditado-estado.svelte';
 import { sugerirDesfecho } from './desfecho';
 import { cadastrarDigital, pinPelaDigital } from './digital';
 import type { Previa } from './importar-sv';
@@ -273,6 +274,7 @@ export async function trancar(motivo: MotivoBloqueio = 'cadeado', minutos?: numb
   app.visitas = [];
   app.historico = [];
   app.rascunho = null;
+  esquecerDitadoDoDia();
   app.revisitas = [];
   app.lixeira = [];
   app.casos = [];
@@ -322,6 +324,15 @@ export const trazerVdsDoTexto = (novas: VdDoTexto[], jaLancadas: boolean, marcar
       }
     }
     app.historico.push(...criarAlteracoes('', [`VDs trazidas de texto colado: ${novas.length} novas${marcarLancadas.length ? `, ${marcarLancadas.length} marcadas como lançadas` : ''}`]));
+    await gravar({ visitas: app.visitas, historico: app.historico });
+  });
+
+/** Salva de uma vez as VDs do dia ditado (vão para a fila do Fast). Desfaz junto. */
+export const salvarVisitasDoDia = (vs: Omit<Visita, 'id'>[]) =>
+  comDesfazer('Salvar VDs do dia ditado', async () => {
+    const quando = agora();
+    for (const v of vs) app.visitas.push({ ...v, id: novoId('v'), atualizadoEm: quando, criadaEm: quando });
+    app.historico.push(...criarAlteracoes('', [`VDs do dia ditado: ${vs.length} salvas na fila`]));
     await gravar({ visitas: app.visitas, historico: app.historico });
   });
 

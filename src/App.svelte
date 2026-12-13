@@ -27,6 +27,7 @@
   import ConferirFast from './telas/ConferirFast.svelte';
   import ExportarVisitas from './telas/ExportarVisitas.svelte';
   import ImportarVdsTexto from './telas/ImportarVdsTexto.svelte';
+  import DiaDitado from './telas/DiaDitado.svelte';
   import RelatorioVDs from './telas/RelatorioVDs.svelte';
   import ProximaCasa from './componentes/ProximaCasa.svelte';
   import ImportarSV from './telas/ImportarSV.svelte';
@@ -101,7 +102,7 @@
   ];
   const abas = $derived(app.config.versaoBasica ? ABAS_BASICA : ABAS_COMPLETA);
   const abaAtiva = $derived(
-    app.config.versaoBasica && ['dia', 'ordem-rua'].includes(rota.tela)
+    app.config.versaoBasica && ['dia', 'ordem-rua', 'ditar-dia'].includes(rota.tela)
       ? 'dia'
       : rota.tela === 'caso' || rota.tela === 'tecnica' || rota.tela === 'equipe'
       ? 'casos'
@@ -113,7 +114,7 @@
         ? 'fila'
         : ['importar', 'lixeira', 'como-usar', 'importar-grupos', 'importar-sv', 'atualizar-cadastro', 'repetidas', 'exportar-visitas', 'importar-vds-texto'].includes(rota.tela)
         ? 'ajustes'
-        : ['pendencias', 'painel', 'roteiro', 'relatorio', 'minhas-vds', 'atencao', 'mapa', 'plano', 'mapa-gps', 'prontuarios', 'numeros', 'dia', 'ordem-rua', 'agenda', 'sumidos', 'confirmar', 'gestantes', 'grupos', 'mudancas'].includes(rota.tela)
+        : ['pendencias', 'painel', 'roteiro', 'relatorio', 'minhas-vds', 'atencao', 'mapa', 'plano', 'mapa-gps', 'prontuarios', 'numeros', 'dia', 'ditar-dia', 'ordem-rua', 'agenda', 'sumidos', 'confirmar', 'gestantes', 'grupos', 'mudancas'].includes(rota.tela)
           ? 'inicio'
           : rota.tela,
   );
@@ -233,6 +234,8 @@
     <MudancasSbcd />
   {:else if rota.tela === 'dia'}
     <RoteiroDia />
+  {:else if rota.tela === 'ditar-dia'}
+    <DiaDitado />
   {:else if rota.tela === 'agenda'}
     <Agenda />
   {:else if rota.tela === 'sumidos'}

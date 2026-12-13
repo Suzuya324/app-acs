@@ -344,6 +344,19 @@ pressão 13 por 8, tomando a losartana. José dextro 140, falta remédio. Orient
 Ele **só completa**: não apaga nem troca o que já estava preenchido. Uma linha mostra o que foi posto; confira
 os campos antes de salvar. Tudo é lido no próprio celular, sem internet.
 
+**Ditar o dia inteiro.** Em **Roteiro → 🎤 Ditar o dia inteiro**, fale todas as casas do dia num texto só.
+Para cada casa, diga a **rua e o número** e depois a visita; para a próxima casa da mesma rua, basta
+"número 92". Exemplo: "Acácias 90: Maria pressão 13 por 8, tomando a losartana. Número 92, casa fechada.
+Ipê 15: família bem, orientei sobre a dengue." O app separa por casa e mostra uma linha de cada uma.
+- **Abrir e conferir:** abre a Nova VD daquela casa já preenchida (com os casos e as sugestões de ficha de
+  sempre). Ao salvar, volta para a lista.
+- **Salvar direto:** as casas marcadas vão de uma vez para a fila do Fast, com o relato montado como na Nova
+  VD. Casa que já tem VD no dia, ou com algo que pode virar caso (P.A. muito alta, ferida…), não entra:
+  essa é para abrir e conferir.
+- Se o número tem mais de uma casa, fale o complemento logo depois ("número 7 casa 2"). O que não bateu
+  com uma casa aparece em "Não achei a casa destes pedaços".
+- O texto fica só na memória enquanto o app está aberto e some quando o app tranca.
+
 ---
 
 ## 6b. O app trancou ou "saiu sozinho"? Aparelho que você não usa mais?

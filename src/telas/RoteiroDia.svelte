@@ -125,6 +125,7 @@
 {/if}
 
 <div class="atalhos">
+  <button class="botao secundario pequeno" onclick={() => ir('ditar-dia')}>🎤 Ditar o dia inteiro</button>
   <button class="botao secundario pequeno" onclick={() => ir('ordem-rua')}>↕ Ordem de caminhada da rua</button>
   <button class="botao secundario pequeno" onclick={() => ir('equipe')}>👥 Listas da equipe</button>
 </div>
