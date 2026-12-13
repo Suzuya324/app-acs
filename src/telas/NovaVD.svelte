@@ -23,6 +23,7 @@
   } from '../lib/estado.svelte';
   import { gerarRelato, juntarNomes, nomesCurtos, separarNomes } from '../lib/relato';
   import { sugestoesDaAnotacao, type Sugestao } from '../lib/anotacoes';
+  import { lerDitado } from '../lib/ditado-vd';
   import { acompanhamentoDaPessoa } from '../lib/acompanhamento';
   import { frases } from '../lib/anotacoes';
   import { frasesParaVD, juntarFrase } from '../lib/frases-prontas';
@@ -310,6 +311,69 @@
     recusou = !recusou;
     desfechoManual = null;
   }
+  /** Texto ditado de uma vez; "Preencher a VD" espalha pelos campos (só completa, não apaga nada). */
+  let ditado = $state('');
+  let resumoDitado = $state('');
+  const ROTULO_SINAL: Record<string, string> = { pa: 'P.A.', glicemia: 'glicemia', temperatura: 'temperatura', peso: 'peso', altura: 'altura' };
+  function preencherPeloDitado() {
+    if (!familia || !ditado.trim()) return;
+    const l = lerDitado(ditado, familia);
+    const feito: string[] = [];
+    if (l.desfecho === 'ausencia_completa') {
+      ninguem();
+      feito.push('ninguém em casa');
+    } else if (l.desfecho === 'recusa') {
+      if (!recusou) marcarRecusa();
+      feito.push('recusa');
+    } else if (l.presentes.length) {
+      recusou = false;
+      const novos = l.presentes.filter((id) => !presentes.includes(id));
+      presentes = [...presentes, ...novos];
+      feito.push(`${l.presentes.length === 1 ? '1 pessoa marcada' : `${l.presentes.length} pessoas marcadas`} como presente`);
+    }
+    if (l.desfecho === 'realizada' && !l.presentes.length && !presentes.length && l.observacao) {
+      // Falou da família sem citar ninguém ("família bem, sem queixas"): alguém atendeu e respondeu por todos.
+      recusou = false;
+      conversou = true;
+      feito.push('conversou com a família');
+    }
+    const nomeDe = (id: string) => ativos.find((m) => m.id === id)?.nome.split(' ')[0] ?? '';
+    const vazios = { pa: '', temperatura: '', peso: '', altura: '', glicemia: '' };
+    for (const [id, s] of Object.entries(l.sinais)) {
+      const atual = { ...vazios, ...(sinais[id] ?? {}) };
+      const postos: string[] = [];
+      for (const [k, v] of Object.entries(s) as [keyof SinaisVitais, string][]) {
+        if (v && !(atual[k] ?? '').trim()) {
+          atual[k] = v;
+          postos.push(`${ROTULO_SINAL[k]} ${v}`);
+        }
+      }
+      if (postos.length) {
+        sinais = { ...sinais, [id]: atual };
+        feito.push(`${nomeDe(id)}: ${postos.join(', ')}`);
+      }
+    }
+    const anotados: string[] = [];
+    for (const [id, t] of Object.entries(l.anotacoes)) {
+      const antes = (anotacoes[id] ?? '').trim();
+      if (antes.includes(t)) continue;
+      anotacoes = { ...anotacoes, [id]: antes ? `${antes} ${t}` : t };
+      if (!anotando.includes(id)) anotando = [...anotando, id];
+      anotados.push(nomeDe(id));
+    }
+    if (anotados.length) feito.push(`anotação de ${juntarNomes(anotados)}`);
+    if (l.observacao && !observacao.includes(l.observacao)) {
+      observacao = observacao.trim() ? `${observacao.trim()} ${l.observacao}` : l.observacao;
+      feito.push('observação');
+    }
+    const novosTemas = l.temas.filter((t) => !temas.includes(t));
+    if (novosTemas.length) {
+      temas = [...temas, ...novosTemas];
+      feito.push(`orientações: ${novosTemas.join(', ')}`);
+    }
+    resumoDitado = feito.length ? `Preenchi: ${feito.join('; ')}. Confira abaixo.` : 'Não achei nada para preencher. Tente falar o nome de quem estava e os sinais (ex.: "Maria pressão 13 por 8").';
+    if (feito.length) ditado = '';
+  }
   function alternarTema(t: string) {
     temas = temas.includes(t) ? temas.filter((x) => x !== t) : [...temas, t];
   }
@@ -503,6 +567,15 @@
   </section>
 
   <!-- QUEM ESTAVA EM CASA -->
+  <section class="cartao ditar">
+    <h2>Ditar tudo de uma vez</h2>
+    <p class="suave pequeno">Fale ou escreva a visita do seu jeito. O app marca quem estava, põe P.A., glicemia, peso e temperatura de quem você citou, as anotações de cada pessoa, as orientações e a observação. Nada é apagado; depois é só conferir.</p>
+    <textarea rows="4" bind:value={ditado} placeholder="Ex.: Maria pressão 13 por 8, tomando a losartana. José dextro 140, falta remédio. Orientei sobre a dengue."></textarea>
+    <DicaDitado />
+    <button class="botao largo" onclick={preencherPeloDitado} disabled={!ditado.trim()}>Preencher a VD</button>
+    {#if resumoDitado}<p class="pequeno resumo-ditado" role="status">{resumoDitado}</p>{/if}
+  </section>
+
   {#if ultimaVD}
     <button class="botao secundario largo igual" onclick={igualAUltima}>↺ Igual à última VD ({formatarData(ultimaVD.data).slice(0, 5)}): presentes, orientações, motivo</button>
   {/if}
@@ -995,5 +1068,15 @@
     font-size: 0.9rem;
     cursor: pointer;
     white-space: nowrap;
+  }
+  .ditar textarea {
+    width: 100%;
+  }
+  .ditar .botao {
+    margin-top: 8px;
+  }
+  .resumo-ditado {
+    margin: 8px 0 0;
+    color: var(--primaria);
   }
 </style>
