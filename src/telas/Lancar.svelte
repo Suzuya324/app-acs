@@ -7,6 +7,7 @@
   import { copiarTexto } from '../lib/copiar';
   import { formatarData, formatarDataLonga } from '../lib/datas';
   import { app, enderecoCurto, familiaPorId, marcarLancada, mostrarAviso, presentesDaVisita, responsavel } from '../lib/estado.svelte';
+  import type { Familia } from '../lib/tipos';
   import { vdsRepetidas } from '../lib/relatorio-vds';
   import { voltar } from '../lib/rotas.svelte';
 
@@ -24,8 +25,15 @@
   let copiou = $state<{ pront: boolean; relato: boolean; data: boolean }>({ pront: false, relato: false, data: false });
   const repetidas = $derived(vdsRepetidas(app.visitas));
 
+  /** O que vai copiado no passo 1: o número do prontuário com o nome do responsável ("123 - Nome"). */
+  function prontuarioComNome(f: Familia | undefined): string {
+    if (!f?.prontuario) return '';
+    const nome = f.moradores.some((m) => m.situacao === 'mora') ? responsavel(f) : '';
+    return nome ? `${f.prontuario} - ${nome}` : f.prontuario;
+  }
+
   async function copiar(oque: 'pront' | 'relato' | 'data') {
-    const texto = oque === 'pront' ? (familia?.prontuario ?? '') : oque === 'data' ? (visita ? formatarData(visita.data) : '') : (visita?.relato ?? '');
+    const texto = oque === 'pront' ? prontuarioComNome(familia) : oque === 'data' ? (visita ? formatarData(visita.data) : '') : (visita?.relato ?? '');
     const ok = await copiarTexto(texto);
     if (ok) copiou = { ...copiou, [oque]: true };
     mostrarAviso(ok ? (oque === 'pront' ? 'Prontuário copiado' : oque === 'data' ? `Data ${texto} copiada` : 'Relato copiado') : 'Não consegui copiar.');
@@ -36,7 +44,7 @@
    */
   function proxima() {
     const prox = app.visitas.find((v) => v.id === ids[i + 1]);
-    const pront = prox ? (familiaPorId(prox.familiaId)?.prontuario ?? '') : '';
+    const pront = prox ? prontuarioComNome(familiaPorId(prox.familiaId)) : '';
     i++;
     copiou = { pront: false, relato: false, data: false };
     window.scrollTo(0, 0);
@@ -95,7 +103,7 @@
     <div class="passo">
       <span class="num">1</span>
       <div class="corpo">
-        <span>Prontuário: <strong>{familia?.prontuario || '—'}</strong></span>
+        <span>Prontuário: <strong>{prontuarioComNome(familia) || '—'}</strong></span>
         <button class="botao" class:secundario={copiou.pront} onclick={() => copiar('pront')} disabled={!familia?.prontuario}>
           <Icone nome="copiar" /> {copiou.pront ? 'Copiado ✓' : 'Copiar prontuário'}
         </button>
@@ -116,7 +124,7 @@
       <span class="num">3</span>
       <div class="corpo">
         <button class="botao lancei" onclick={lancei}><Icone nome="ok" /> Lancei no Fast, próxima</button>
-        <span class="suave pequeno">O prontuário da próxima já vai copiado: é só colar no Fast.</span>
+        <span class="suave pequeno">O prontuário da próxima já vai copiado, com o nome: é só colar no Fast.</span>
         <button class="botao secundario pequeno" onclick={proxima}>Pular esta (fica na fila)</button>
       </div>
     </div>
