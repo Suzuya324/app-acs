@@ -1,6 +1,6 @@
 <script lang="ts">
   // Lançar no Fast em sequência: uma VD por vez, na ordem do Fast.
-  // 1) copiar prontuário  2) copiar relato  3) "Lancei, próxima" (que já copia o prontuário da próxima).
+  // 1) copiar prontuário  2) copiar relato  3) "Lancei, próxima" (que já copia só o nome da próxima, para buscar no Fast).
   import { untrack } from 'svelte';
   import Desfecho from '../componentes/Desfecho.svelte';
   import Icone from '../componentes/Icone.svelte';
@@ -32,6 +32,16 @@
     return nome ? `${f.prontuario} - ${nome}` : f.prontuario;
   }
 
+  /**
+   * O que vai copiado sozinho ao passar para a próxima VD: só o nome do responsável, para colar na busca do Fast.
+   * Casa sem morador atual: vai o prontuário (se tiver), para ainda dar para buscar.
+   */
+  function nomeParaBuscar(f: Familia | undefined): string {
+    if (!f) return '';
+    if (f.moradores.some((m) => m.situacao === 'mora')) return responsavel(f);
+    return f.prontuario;
+  }
+
   async function copiar(oque: 'pront' | 'relato' | 'data') {
     const texto = oque === 'pront' ? prontuarioComNome(familia) : oque === 'data' ? (visita ? formatarData(visita.data) : '') : (visita?.relato ?? '');
     const ok = await copiarTexto(texto);
@@ -39,19 +49,19 @@
     mostrarAviso(ok ? (oque === 'pront' ? 'Prontuário copiado' : oque === 'data' ? `Data ${texto} copiada` : 'Relato copiado') : 'Não consegui copiar.');
   }
   /**
-   * Passa para a próxima VD e já copia o prontuário dela (um toque a menos por VD). A cópia começa no mesmo
-   * toque, antes de salvar, porque o celular só deixa copiar logo depois de um toque.
+   * Passa para a próxima VD e já copia só o nome do responsável dela, para colar na busca do Fast (um toque a
+   * menos por VD). A cópia começa no mesmo toque, antes de salvar, porque o celular só deixa copiar logo depois
+   * de um toque.
    */
   function proxima() {
     const prox = app.visitas.find((v) => v.id === ids[i + 1]);
-    const pront = prox ? prontuarioComNome(familiaPorId(prox.familiaId)) : '';
+    const nome = prox ? nomeParaBuscar(familiaPorId(prox.familiaId)) : '';
     i++;
     copiou = { pront: false, relato: false, data: false };
     window.scrollTo(0, 0);
-    if (pront) {
-      void copiarTexto(pront).then((ok) => {
-        if (ok) copiou = { ...copiou, pront: true };
-        mostrarAviso(ok ? `Prontuário da próxima já copiado: ${pront}` : 'Não consegui copiar o prontuário da próxima.');
+    if (nome) {
+      void copiarTexto(nome).then((ok) => {
+        mostrarAviso(ok ? `Nome da próxima já copiado: ${nome}` : 'Não consegui copiar o nome da próxima.');
       });
     }
   }
@@ -124,7 +134,7 @@
       <span class="num">3</span>
       <div class="corpo">
         <button class="botao lancei" onclick={lancei}><Icone nome="ok" /> Lancei no Fast, próxima</button>
-        <span class="suave pequeno">O prontuário da próxima já vai copiado, com o nome: é só colar no Fast.</span>
+        <span class="suave pequeno">O nome da próxima já vai copiado: é só colar na busca do Fast.</span>
         <button class="botao secundario pequeno" onclick={proxima}>Pular esta (fica na fila)</button>
       </div>
     </div>
