@@ -80,8 +80,8 @@ Nada é apagado: vale sempre a alteração mais recente. A tela inicial mostra
 
 1. No app do PC: **Fila** (do Fast) → **"Lançar em sequência"**.
 2. Para cada VD: **1** Copiar prontuário (vai o número com o nome do responsável, "123 - Nome") → cole no Fast; **2** Copiar relato → cole no Fast;
-   **3** confira a data e toque em **"Lancei no Fast, próxima"**. Esse botão (e o "Pular") já copia o
-   **prontuário da próxima VD**: na próxima, é só colar no Fast e ir direto para o **2**.
+   **3** confira a data e toque em **"Lancei no Fast, próxima"**. Esse botão (e o "Pular") já copia
+   **só o nome do responsável da próxima VD**: é só colar na busca do Fast (casa sem morador atual copia o prontuário).
 3. Dica: em **Ajustes → Fast**, coloque o endereço do Fast para ter o botão **"Abrir o Fast"**.
 
 ---
