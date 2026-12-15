@@ -133,6 +133,9 @@ describe('a mesma casa escrita diferente não vira casa nova (repetida)', () => 
     const app = [fam('f1', '90', 'CS 1', '', [mor('a', 'Ana Teste'), mor('b', 'Bruno Teste'), mor('c', 'Caio Teste')])];
     const r = comparar([casa('95', '', '', [['Bruno Teste Lima']])], app);
     expect(r.mudancas.filter((m) => m.tipo === 'casa')).toHaveLength(1);
+    // O Bruno leva a ficha dele (não vira uma pessoa nova repetida).
+    const nova = r.mudancas.find((m) => m.tipo === 'casa');
+    expect(nova?.tipo === 'casa' && nova.mover.map((x) => x.moradorId)).toEqual(['b']);
   });
 });
 
@@ -146,13 +149,10 @@ describe('lê os moradores e vê quem se mudou, mesmo com casa repetida', () => 
     expect(saiu?.tipo === 'mudou' && saiu.motivo).toContain('Caio Exemplo');
   });
 
-  it('casa com outra família: quem foi para outra rua leva a ficha e quem sumiu fica como mudou-se', () => {
-    const app = [fam('f1', '40', '', '', [mor('a', 'Ana Teste', { grupos: ['diabetico'] }), mor('b', 'Bia Teste')])];
+  it('família que se dividiu: o cartão acompanha quem ficou junto e quem sumiu vem para conferir', () => {
+    const app = [fam('f1', '40', '', '', [mor('a', 'Ana Teste'), mor('b', 'Bia Teste')])];
     const r = comparar([casa('40', '', '', [['Duda Exemplo']]), casa('10', '', '', [['Ana Teste']], { rua: 'Ipês', ruaCurta: 'Ipês' })], app);
-    // O cartão da 40 fica com a Duda (família nova), a Ana vai para a Ipês 10 com a ficha e a Bia sai (mudou-se).
-    expect(resumo(r)).toEqual(['pessoa+:Duda Exemplo', 'casa+:Ipês 10[Ana Teste]<1', 'mudou+:Bia Teste']);
-    const nova = r.mudancas[1];
-    expect(nova.tipo === 'casa' && nova.familia.moradores[0]).toMatchObject({ id: 'a', grupos: ['diabetico'] });
+    expect(resumo(r)).toEqual(['endereco+:Rua das Acácias 40>Ipês 10', 'casa+:Acácias 40[Duda Exemplo]', 'mudou:Bia Teste']);
   });
 
   it('quem saiu do cadastro da casa no SBCD (já ligado ao SBCD) vem marcado; incluído só no app fica desmarcado', () => {
