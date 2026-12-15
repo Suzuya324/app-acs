@@ -52,7 +52,6 @@ describe('comparar com o app', () => {
     ];
     const r = comparar([casa('50', 'CS 3', '0000.03.015', [['Ana Teste'], ['Bia Teste']]), casa('50', 'CS 3', '0000.03.015', [['Caio Exemplo'], ['Dani Exemplo']])], app);
     expect(resumo(r)).toEqual(['prontuario+:0000.03.018>0000.03.015']);
-    expect(r.conferir.pessoasQueNaoVieram).toEqual([]);
   });
 
   it('casa que mudou de número é achada pelo prontuário; a casa nova no número antigo vira casa nova', () => {
@@ -67,7 +66,6 @@ describe('comparar com o app', () => {
     expect(resumo(r)).toEqual(['casa+:Acácias 80 CASA-3[Bia Teste]<1']);
     const nova = r.mudancas[0];
     expect(nova.tipo === 'casa' && nova.familia.moradores[0]).toMatchObject({ id: 'b', grupos: ['hipertenso'] });
-    expect(r.conferir.pessoasQueNaoVieram).toEqual([]);
   });
 
   it('nome mais completo no SBCD é a mesma pessoa; nome parecido vem desmarcado', () => {
@@ -88,7 +86,7 @@ describe('comparar com o app', () => {
     expect(r.mudancas).toEqual([]);
   });
 
-  it('óbito e casas que não vieram ficam desmarcados; quem não veio aparece para conferir', () => {
+  it('óbito e casas que não vieram ficam desmarcados; quem não veio (sem ligação com o SBCD) fica desmarcado', () => {
     const app = [
       fam('f1', '12', '', '0000.04.001', [mor('a', 'Ana Teste', { nascimento: '1940-02-02' }), mor('b', 'Bia Teste')]),
       fam('f2', '73', 'FUNDOS', '0000.01.009', [mor('c', 'Caio Exemplo')]),
@@ -98,8 +96,7 @@ describe('comparar com o app', () => {
       casasNaRuaDeOutraMicro: [{ rua: 'Rua das Acácias', casa: '73 FUNDOS', microArea: '01', motivo: 'cadastro em outra micro' }],
       pendenciasCadastro: [{ tipo: 'óbito - dar baixa no cadastro', nome: 'ANA TESTE', nascimento: '02/02/1940' }, { tipo: 'sem CNS', nome: 'Bia Teste' }],
     });
-    expect(resumo(r)).toEqual(['obito:Ana Teste', 'tirar:Rua das Acácias 73 FUNDOS no SBCD: cadastro em outra micro', 'tirar:Rua das Acácias 99 não veio no arquivo do SBCD']);
-    expect(r.conferir.pessoasQueNaoVieram.map((x) => x.nome)).toEqual(['Bia Teste']);
+    expect(resumo(r)).toEqual(['mudou:Bia Teste', 'obito:Ana Teste', 'tirar:Rua das Acácias 73 FUNDOS no SBCD: cadastro em outra micro', 'tirar:Rua das Acácias 99 não veio no arquivo do SBCD']);
     expect(r.pendencias).toHaveLength(2);
   });
 
@@ -136,5 +133,53 @@ describe('a mesma casa escrita diferente não vira casa nova (repetida)', () => 
     const app = [fam('f1', '90', 'CS 1', '', [mor('a', 'Ana Teste'), mor('b', 'Bruno Teste'), mor('c', 'Caio Teste')])];
     const r = comparar([casa('95', '', '', [['Bruno Teste Lima']])], app);
     expect(r.mudancas.filter((m) => m.tipo === 'casa')).toHaveLength(1);
+  });
+});
+
+describe('lê os moradores e vê quem se mudou, mesmo com casa repetida', () => {
+  it('mesmo endereço com outra família: a família antiga sai (mudou-se) e a nova entra no mesmo cartão', () => {
+    const app = [fam('f1', '40', '', '0000.04.020', [mor('a', 'Ana Teste'), mor('b', 'Bia Teste')])];
+    const r = comparar([casa('40', '', '0000.04.088', [['Caio Exemplo'], ['Duda Exemplo']])], app);
+    expect(resumo(r)).toEqual(['prontuario+:0000.04.020>0000.04.088', 'pessoa+:Caio Exemplo', 'pessoa+:Duda Exemplo', 'mudou+:Ana Teste', 'mudou+:Bia Teste']);
+    expect(r.mudancas.some((m) => m.tipo === 'casa' || m.tipo === 'tirar')).toBe(false);
+    const saiu = r.mudancas.find((m) => m.tipo === 'mudou');
+    expect(saiu?.tipo === 'mudou' && saiu.motivo).toContain('Caio Exemplo');
+  });
+
+  it('casa com outra família: quem foi para outra rua leva a ficha e quem sumiu fica como mudou-se', () => {
+    const app = [fam('f1', '40', '', '', [mor('a', 'Ana Teste', { grupos: ['diabetico'] }), mor('b', 'Bia Teste')])];
+    const r = comparar([casa('40', '', '', [['Duda Exemplo']]), casa('10', '', '', [['Ana Teste']], { rua: 'Ipês', ruaCurta: 'Ipês' })], app);
+    // O cartão da 40 fica com a Duda (família nova), a Ana vai para a Ipês 10 com a ficha e a Bia sai (mudou-se).
+    expect(resumo(r)).toEqual(['pessoa+:Duda Exemplo', 'casa+:Ipês 10[Ana Teste]<1', 'mudou+:Bia Teste']);
+    const nova = r.mudancas[1];
+    expect(nova.tipo === 'casa' && nova.familia.moradores[0]).toMatchObject({ id: 'a', grupos: ['diabetico'] });
+  });
+
+  it('quem saiu do cadastro da casa no SBCD (já ligado ao SBCD) vem marcado; incluído só no app fica desmarcado', () => {
+    const app = [fam('f1', '12', '', '0000.04.001', [mor('a', 'Ana Teste'), mor('b', 'Bia Teste', { codSbcd: '55' }), mor('c', 'Caio Teste')])];
+    const r = comparar([casa('12', '', '0000.04.001', [['Ana Teste']])], app);
+    expect(resumo(r)).toEqual(['mudou+:Bia Teste', 'mudou:Caio Teste']);
+    expect(r.iguais).toBe(0);
+  });
+
+  it('cartão repetido no mesmo endereço: lê os moradores e diz que a família saiu', () => {
+    const app = [
+      fam('f1', '40', '', '', [mor('a', 'Ana Teste')]),
+      fam('f2', '40', '', '', [mor('c', 'Caio Exemplo')]),
+    ];
+    const r = comparar([casa('40', '', '', [['Caio Exemplo']])], app);
+    expect(resumo(r)).toEqual(['tirar:Rua das Acácias 40 no SBCD, este endereço está com outra família (Caio Exemplo); quem morava aqui não está no arquivo']);
+  });
+
+  it('duas famílias de verdade no mesmo número continuam separadas', () => {
+    const app = [fam('f1', '50', '', '', [mor('a', 'Ana Teste')])];
+    const r = comparar([casa('50', '', '', [['Ana Teste']]), casa('50', '', '', [['Caio Exemplo']])], app);
+    expect(resumo(r)).toEqual(['casa+:Acácias 50[Caio Exemplo]']);
+  });
+
+  it('quem tem óbito no arquivo não aparece também como mudou-se', () => {
+    const app = [fam('f1', '12', '', '', [mor('a', 'Ana Teste'), mor('b', 'Bia Teste', { nascimento: '1940-02-02', codSbcd: '9' })])];
+    const r = comparar([casa('12', '', '', [['Ana Teste']])], app, { pendenciasCadastro: [{ tipo: 'óbito', nome: 'Bia Teste', nascimento: '02/02/1940' }] });
+    expect(resumo(r)).toEqual(['obito:Bia Teste']);
   });
 });

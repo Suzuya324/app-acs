@@ -928,6 +928,13 @@ export const atualizarCadastroSbcd = (cmp: Comparacao, escolhidas: Set<string>) 
           m.situacao = 'faleceu';
           m.situacaoDesde = hoje;
         }
+        else if (mu.tipo === 'mudou') {
+          if (m.situacao !== 'mora') continue;
+          m.situacao = 'mudou';
+          m.situacaoDesde = hoje;
+          // Quem saiu deixa de ser o responsável: passa para alguém que mora na casa.
+          if (f.responsavelId === m.id) f.responsavelId = f.moradores.find((x) => x.situacao === 'mora')?.id ?? f.responsavelId;
+        }
         anotar(f, mudancasMorador(antes, $state.snapshot(m) as Morador), m.id);
       }
     }

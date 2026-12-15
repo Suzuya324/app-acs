@@ -118,7 +118,7 @@
       <strong>{cmp.mudancas.length}</strong> {cmp.mudancas.length === 1 ? 'diferença' : 'diferenças'} com o app{cmp.iguais ? ` · ${cmp.iguais} casas já iguais` : ''}.
     </p>
     <p class="suave pequeno">
-      As marcadas são as seguras. Confira as outras (data diferente, nome parecido, óbito, casa que não veio) antes de marcar.
+      As marcadas são as seguras. Confira as outras (data diferente, nome parecido, quem saiu sem estar no SBCD, óbito, casa que não veio) antes de marcar.
     </p>
   </section>
 
@@ -129,6 +129,8 @@
         <summary><strong>{NOMES_MUDANCA[g.tipo]}</strong> <span class="suave">({n} de {g.itens.length} marcadas)</span></summary>
         {#if g.tipo === 'tirar'}
           <p class="suave pequeno">Estão no app, mas não vieram do SBCD. Só marque se a casa não é mesmo da sua área: ela vai para a Lixeira (dá para restaurar).</p>
+        {:else if g.tipo === 'mudou'}
+          <p class="suave pequeno">Moram na casa no app, mas não estão nela no SBCD nem em outra casa da área. Ao salvar, ficam como "mudou-se" (com a data de hoje) e continuam na ficha, no histórico. Vêm marcadas quando a família toda saiu ou quando a pessoa já era do SBCD.</p>
         {:else if g.tipo === 'obito'}
           <p class="suave pequeno">O arquivo pede para dar baixa por óbito. Confirme antes de marcar.</p>
         {:else if g.tipo === 'nascimento'}
@@ -161,6 +163,8 @@
                     <strong>{m.nome}</strong> <span class="suave pequeno">({m.rotulo})</span><br />{nasc(m.de)} → <strong>{nasc(m.para)}</strong>
                   {:else if m.tipo === 'sexo'}
                     <strong>{m.nome}</strong> <span class="suave pequeno">({m.rotulo})</span> → {m.para === 'F' ? 'Feminino' : 'Masculino'}
+                  {:else if m.tipo === 'mudou'}
+                    <strong>{m.nome}</strong> <span class="suave pequeno">({m.rotulo})</span>: marcar como mudou-se<br /><span class="suave pequeno">{m.motivo}</span>
                   {:else if m.tipo === 'obito'}
                     <strong>{m.nome}</strong> <span class="suave pequeno">({m.rotulo})</span>: marcar como faleceu
                   {:else if m.tipo === 'tirar'}
@@ -175,20 +179,13 @@
     </section>
   {/each}
 
-  {#if cmp.conferir.pessoasQueNaoVieram.length || cmp.conferir.situacaoDiferente.length || cmp.conferir.casasEmDuplicidade.length}
+  {#if cmp.conferir.situacaoDiferente.length}
     <section class="cartao">
       <details>
         <summary><strong>Para conferir</strong> <span class="suave">(nada muda sozinho)</span></summary>
-        {#if cmp.conferir.pessoasQueNaoVieram.length}
-          <p class="pequeno"><strong>Moram no app, mas não vieram na casa no SBCD</strong> (mudou-se? faleceu? cadastro atrasado?):</p>
-          <ul class="info">{#each cmp.conferir.pessoasQueNaoVieram as x, i (i)}<li><button class="item-link" onclick={() => ir(`familia/${x.familiaId}`)}>{x.nome} · {x.rotulo}</button></li>{/each}</ul>
-        {/if}
         {#if cmp.conferir.situacaoDiferente.length}
           <p class="pequeno"><strong>No SBCD ainda moram na casa, mas no app não:</strong></p>
           <ul class="info">{#each cmp.conferir.situacaoDiferente as x, i (i)}<li>{x.nome} · {x.rotulo} (no app: {x.noApp})</li>{/each}</ul>
-        {/if}
-        {#if cmp.conferir.casasEmDuplicidade.length}
-          <p class="pequeno"><strong>Não consegui separar estas casas:</strong> {cmp.conferir.casasEmDuplicidade.join(', ')}</p>
         {/if}
       </details>
     </section>
