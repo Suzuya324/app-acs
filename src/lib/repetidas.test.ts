@@ -139,3 +139,27 @@ describe('quem se mudou para outra casa do mesmo número', () => {
     expect(g[0].conferir).toBe(true);
   });
 });
+
+describe('juntar o cartão de outra família (atualização pelo SBCD)', () => {
+  it('passa pessoas, VDs e histórico, sem levar o código, o prontuário e as observações da família antiga', () => {
+    const atual = fam('f1', 'Rua das Acácias', '40', '', [mor('m1', 'Caio Exemplo')], { codSbcd: '900', prontuario: '04.088' });
+    const antigo = fam('f2', 'Rua das Acácias', '40', '', [mor('m2', 'Ana Teste', { situacao: 'mudou' })], { codSbcd: '111', prontuario: '04.020', obs: 'cachorro bravo', colmeia: '17' });
+    const outro = fam('f3', 'Rua dos Ipês', '5', '', [mor('m3', 'Duda Exemplo'), mor('m4', 'DUDA EXEMPLO')]);
+    const dados = {
+      config: {}, familias: [atual, antigo, outro], visitas: [vd('v1', 'f2', ['m2'])],
+      historico: [{ id: 'h1', quando: '2026-12-04T10:00:00Z', familiaId: 'f2', texto: 'Casa nova' }],
+      rascunho: null, revisitas: [], lixeira: [], casos: [{ id: 'c1', familiaId: 'f2' }], prioritarios: [],
+    } as unknown as Dados;
+    const r = juntarCasasRepetidas(dados, [{ manter: { id: 'f1' }, juntar: [{ id: 'f2' }] }], { outraFamilia: true });
+    expect(r.dados.familias.map((f) => f.id)).toEqual(['f1', 'f3']);
+    const f1 = r.dados.familias[0];
+    expect(f1).toMatchObject({ codSbcd: '900', prontuario: '04.088', obs: '', colmeia: '17', responsavelId: 'm1' });
+    expect(f1.moradores.map((m) => [m.nome, m.situacao])).toEqual([['Caio Exemplo', 'mora'], ['Ana Teste', 'mudou']]);
+    expect(r.dados.visitas[0]).toMatchObject({ familiaId: 'f1', presentes: ['m2'] });
+    expect(r.dados.historico[0].familiaId).toBe('f1');
+    expect((r.dados.casos as unknown as { familiaId: string }[])[0].familiaId).toBe('f1');
+    // Não mexe nos outros cartões (a pessoa repetida do f3 continua lá, para o ACS decidir em "Casas repetidas").
+    expect(r.dados.familias[1].moradores).toHaveLength(2);
+    expect(r.pessoasRepetidas).toBe(0);
+  });
+});

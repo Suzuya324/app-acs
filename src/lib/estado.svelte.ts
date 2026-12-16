@@ -847,7 +847,8 @@ export const tirarFamiliasDaArea = (familiaIds: string[], motivo: string) =>
 
 /**
  * Atualiza o cadastro com o que o ACS marcou na comparação com o arquivo do SBCD. Nada é apagado:
- * casas que não vieram só saem da área se marcadas (vão para a lixeira); quem muda de casa leva a ficha junto.
+ * casas que não vieram só saem da área se marcadas (vão para a lixeira); quem muda de casa leva a ficha junto;
+ * cartão antigo no mesmo endereço (a família saiu) é juntado ao cartão atual da casa.
  */
 export const atualizarCadastroSbcd = (cmp: Comparacao, escolhidas: Set<string>) =>
   comDesfazer('Atualizar cadastro pelo SBCD', async () => {
@@ -901,7 +902,7 @@ export const atualizarCadastroSbcd = (cmp: Comparacao, escolhidas: Set<string>) 
         for (const p of app.prioritarios) if (mu.mover.some((mv) => mv.moradorId === p.moradorId)) p.familiaId = nova.id;
         continue;
       }
-      if (mu.tipo === 'tirar') continue; // por último, de uma vez
+      if (mu.tipo === 'tirar' || mu.tipo === 'juntar') continue; // depois, de uma vez
       const f = fam(mu.familiaId);
       if (!f) continue;
       if (mu.tipo === 'prontuario') {
@@ -938,6 +939,32 @@ export const atualizarCadastroSbcd = (cmp: Comparacao, escolhidas: Set<string>) 
         anotar(f, mudancasMorador(antes, $state.snapshot(m) as Morador), m.id);
       }
     }
+    // Cartões antigos no mesmo endereço (a família saiu): juntam no cartão atual da casa, em vez de ir para a
+    // lixeira. Quem morava fica como "mudou-se"; as VDs, os casos e o histórico passam para o cartão que fica.
+    const juntar: { manter: { id: string }; juntar: { id: string }[] }[] = [];
+    for (const mu of escolhida) {
+      if (mu.tipo !== 'juntar') continue;
+      const velho = fam(mu.familiaId);
+      const fica = fam(mu.paraId); // a casa nova pode não ter sido marcada: aí o cartão antigo fica como está
+      if (!velho || !fica || velho.id === fica.id) continue;
+      const deQuem = responsavel(velho);
+      for (const m of velho.moradores) {
+        if (m.situacao !== 'mora') continue;
+        const antes = $state.snapshot(m) as Morador;
+        m.situacao = 'mudou';
+        m.situacaoDesde = hoje;
+        anotar(velho, mudancasMorador(antes, $state.snapshot(m) as Morador), m.id);
+      }
+      const recados = [velho.obs?.trim() && `observação: ${velho.obs.trim()}`, velho.atencao?.trim() && `atenção: ${velho.atencao.trim()}`].filter(Boolean);
+      anotar(fica, [`Juntado o cartão antigo deste endereço (${mu.rotulo}, família de ${deQuem}, que saiu): as VDs e o histórico ficam aqui${recados.length ? `; ${recados.join('; ')}` : ''}`]);
+      juntar.push({ manter: { id: fica.id }, juntar: [{ id: velho.id }] });
+    }
+    if (juntar.length) {
+      const r = juntarCasasRepetidas(dadosAtuais(), juntar, { outraFamilia: true });
+      aplicar(r.dados);
+      app.historico = r.dados.historico;
+      app.config = r.dados.config;
+    }
     // Prioritários que ainda não estavam ligados a uma pessoa: tenta de novo com o cadastro novo.
     for (const p of app.prioritarios) {
       if (p.moradorId) continue;
@@ -947,6 +974,7 @@ export const atualizarCadastroSbcd = (cmp: Comparacao, escolhidas: Set<string>) 
     const ruas = [...new Set([...app.config.ruas, ...app.familias.map((f) => f.rua).filter(Boolean)])];
     if (ruas.length !== app.config.ruas.length) app.config.ruas = ruas;
     app.historico.push(...criarAlteracoes('', [`Cadastro atualizado pelo SBCD: ${escolhida.length} ${escolhida.length === 1 ? 'mudança' : 'mudanças'}`]));
+    if (juntar.length) await gravarTudo(); // as VDs, os casos e as revisitas do cartão antigo mudaram de cartão
     await gravar({ familias: app.familias, prioritarios: app.prioritarios, historico: app.historico, config: app.config });
     const tirar = escolhida.filter((m) => m.tipo === 'tirar').map((m) => (m as { familiaId: string }).familiaId);
     if (tirar.length) await tirarFamiliasDaArea(tirar, 'não veio do SBCD');
