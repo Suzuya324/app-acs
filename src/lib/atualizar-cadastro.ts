@@ -1,5 +1,7 @@
 // Atualizar o cadastro pelo arquivo do SBCD: compara o arquivo com o que está no app e lista só as
-// diferenças (prontuário novo, pessoa nova, casa nova, data de nascimento, óbito, quem não veio).
+// diferenças (prontuário novo, pessoa nova, casa nova, data de nascimento, óbito, quem saiu da casa).
+// Lê os moradores de cada casa, mesmo quando o endereço se repete: quem não está mais na casa no SBCD
+// muda de casa (se o SBCD o pôs em outra) ou fica como "mudou-se".
 // Nada é apagado: o ACS marca o que aceitar. Função "pura" (fácil de testar); tudo fica no aparelho.
 import { normalizar } from './busca';
 import { acharFamilia, chaveComplemento, chaveNome } from './importar-sv';
@@ -103,6 +105,8 @@ export type Mudanca =
   | { id: string; tipo: 'sexo'; familiaId: string; moradorId: string; rotulo: string; nome: string; para: 'M' | 'F' }
   | { id: string; tipo: 'casa'; rotulo: string; familia: Familia; mover: Mover[] }
   | { id: string; tipo: 'obito'; familiaId: string; moradorId: string; rotulo: string; nome: string }
+  /** Mora na casa no app, mas não está nela no SBCD nem em outra casa do arquivo: marcar como "mudou-se". */
+  | { id: string; tipo: 'mudou'; familiaId: string; moradorId: string; rotulo: string; nome: string; motivo: string }
   | { id: string; tipo: 'tirar'; familiaId: string; rotulo: string; motivo: string };
 
 export interface Comparacao {
@@ -118,9 +122,7 @@ export interface Comparacao {
   ligacoes: { familiaId: string; codSbcd?: string; moradores: { moradorId: string; codSbcd: string }[] }[];
   /** Só para conferir (nada muda sozinho). */
   conferir: {
-    pessoasQueNaoVieram: { familiaId: string; rotulo: string; nome: string }[];
     situacaoDiferente: { familiaId: string; rotulo: string; nome: string; noApp: string }[];
-    casasEmDuplicidade: string[];
   };
   pendencias: ArquivoSbcd['pendencias'];
 }
@@ -212,7 +214,7 @@ export function compararComSbcd(arq: ArquivoSbcd, familias: Familia[], hoje: str
   const r: Comparacao = {
     geradoEm: arq.geradoEm, casasNoArquivo: arq.casas.length, pessoasNoArquivo: arq.casas.reduce((n, c) => n + c.moradores.length, 0),
     iguais: 0, mudancas: [], marcadasDeInicio: [], ligacoes: [],
-    conferir: { pessoasQueNaoVieram: [], situacaoDiferente: [], casasEmDuplicidade: [] }, pendencias: arq.pendencias,
+    conferir: { situacaoDiferente: [] }, pendencias: arq.pendencias,
   };
   const add = (m: Mudanca, marcada: boolean) => {
     r.mudancas.push(m);
@@ -266,16 +268,41 @@ export function compararComSbcd(arq: ArquivoSbcd, familias: Familia[], hoje: str
     }
     if (melhor) ligar(i, melhor);
   });
+  // Mesmo endereço, outra família ("casa repetida"): a casa do SBCD veio com outras pessoas e o cartão do app
+  // nesse endereço não foi achado em nenhuma outra casa do arquivo. É a mesma casa: quem morava saiu (vai para
+  // outra casa, se o SBCD o pôs lá, ou fica como "mudou-se") e quem veio entra nela, em vez de criar outro cartão.
+  const codsNoArquivo = new Set(arq.casas.map((c) => c.codDomicilioSbcd).filter(Boolean));
+  const trocouFamilia = new Set<string>();
+  arq.casas.forEach((c, i) => {
+    if (par.has(i) || !c.moradores.length) return;
+    const rua = normalizar(c.ruaCurta || c.rua);
+    const mesmas = livres().filter((f) => {
+      const moram = f.moradores.filter((m) => m.situacao === 'mora');
+      return normalizar(f.rua).includes(rua) && numeroCasa(f.numero) === numeroCasa(c.numero) && complementoParecido(c.complemento, f.complemento)
+        && moram.length > 0 && !temAlguem(f, c) && !(cod(f) && codsNoArquivo.has(cod(f)));
+    });
+    // Duas casas do app no mesmo endereço sem ninguém no arquivo: não dá para saber qual é (o ACS decide pela casa nova).
+    if (mesmas.length !== 1) return;
+    ligar(i, mesmas[0]);
+    trocouFamilia.add(mesmas[0].id);
+  });
 
   // 2) Diferenças nas casas achadas.
-  const sobrando: { familia: Familia; morador: Morador; rotulo: string }[] = [];
+  /** Quem mora no app e não veio na casa dele no SBCD (ainda pode ter ido para outra casa do arquivo). */
+  const sobrando: { familia: Familia; morador: Morador; rotulo: string; temPar: boolean }[] = [];
   const vistas: Familia[] = [];
+  const semMudanca = new Set<string>();
+  /** Pessoas que o SBCD pôs em cada casa achada (para dizer quem está lá agora). */
+  const nomesNoSbcd = new Map<string, string[]>();
+  /** Casas achadas em que pelo menos um morador do app continua no SBCD. */
+  const ficouAlguem = new Set<string>();
   arq.casas.forEach((c, i) => {
     const f = par.get(i);
     if (!f) return;
     vistas.push(f);
     const rotulo = rotuloCasa(c);
     const antes = r.mudancas.length;
+    nomesNoSbcd.set(f.id, c.moradores.map((p) => p.nome));
     const lig: Comparacao['ligacoes'][number] = { familiaId: f.id, codSbcd: c.codDomicilioSbcd, moradores: [] };
     r.ligacoes.push(lig);
     const pront = prontuarioDe(c);
@@ -286,6 +313,7 @@ export function compararComSbcd(arq: ArquivoSbcd, familias: Familia[], hoje: str
     }
     const achados = acharMoradores(c, f);
     const usados = new Set([...achados.values()].map((m) => m.id));
+    if ([...achados.values()].some((m) => m.situacao === 'mora')) ficouAlguem.add(f.id);
     for (const p of c.moradores) {
       const m = achados.get(p);
       if (!m) {
@@ -311,9 +339,14 @@ export function compararComSbcd(arq: ArquivoSbcd, familias: Familia[], hoje: str
         r.conferir.situacaoDiferente.push({ familiaId: f.id, rotulo, nome: m.nome, noApp });
       }
     }
-    for (const m of f.moradores) if (m.situacao === 'mora' && !usados.has(m.id)) sobrando.push({ familia: f, morador: m, rotulo });
-    if (r.mudancas.length === antes) r.iguais++;
+    for (const m of f.moradores) if (m.situacao === 'mora' && !usados.has(m.id)) sobrando.push({ familia: f, morador: m, rotulo: rotuloApp(f), temPar: true });
+    if (r.mudancas.length === antes) semMudanca.add(f.id);
   });
+  // Quem mora nas casas do app que não foram achadas também pode ter ido para outra casa do arquivo (leva a ficha).
+  for (const f of familias) {
+    if (usadas.has(f.id)) continue;
+    for (const m of f.moradores) if (m.situacao === 'mora') sobrando.push({ familia: f, morador: m, rotulo: rotuloApp(f), temPar: false });
+  }
 
   /** Alguém do app que não veio na casa dele e que o SBCD pôs em outra casa: muda de casa (mesma ficha). */
   const tirarDeSobrando = (p: MoradorSbcd): Mover | undefined => {
@@ -353,7 +386,23 @@ export function compararComSbcd(arq: ArquivoSbcd, familias: Familia[], hoje: str
     };
     add({ id: `casa-${c.codDomicilioSbcd || i}`, tipo: 'casa', rotulo: rotuloCasa(c), familia: nova, mover }, true);
   });
-  for (const x of sobrando) r.conferir.pessoasQueNaoVieram.push({ familiaId: x.familia.id, rotulo: x.rotulo, nome: x.morador.nome });
+  // Quem sobrou numa casa achada e não está em nenhuma casa do arquivo: saiu da casa (mudou-se).
+  // Vem marcado quando a família inteira mudou ou quando a pessoa já estava ligada ao SBCD (saiu do cadastro);
+  // sem isso, pode ser alguém que você incluiu no app e ainda não está no SBCD: fica para conferir.
+  const obitos = arq.pendencias
+    .filter((p) => /obito|faleceu|falecid/.test(normalizar(p.tipo ?? '')) && p.nome)
+    .map((p): MoradorSbcd => ({ nome: p.nome!, nascimento: dataISO(p.nascimento) }));
+  for (const x of sobrando) {
+    if (!x.temPar || obitos.some((p) => mesmaPessoa(x.morador, p))) continue; // óbito tem item próprio (abaixo)
+    const trocou = trocouFamilia.has(x.familia.id) || !ficouAlguem.has(x.familia.id);
+    const agora = nomesNoSbcd.get(x.familia.id) ?? [];
+    const motivo = trocou
+      ? agora.length ? `no SBCD, a casa está com outra família (${agora.join(', ')})` : 'no SBCD, a casa está sem moradores'
+      : cod(x.morador) ? 'saiu desta casa no SBCD e não está em outra casa da área' : 'não está no SBCD (se você incluiu no app e ainda não cadastrou lá, deixe desmarcado)';
+    add({ id: `mudou-${x.morador.id}`, tipo: 'mudou', familiaId: x.familia.id, moradorId: x.morador.id, rotulo: x.rotulo, nome: x.morador.nome, motivo }, trocou || !!cod(x.morador));
+    semMudanca.delete(x.familia.id);
+  }
+  r.iguais = semMudanca.size;
 
   // 4) Óbitos que o arquivo pede para dar baixa.
   for (const p of arq.pendencias) {
@@ -373,7 +422,12 @@ export function compararComSbcd(arq: ArquivoSbcd, familias: Familia[], hoje: str
       const [num, ...resto] = x.casa.split(/\s+/);
       return normalizar(f.rua).includes(normalizar(x.rua).split(' ')[0]) && numeroCasa(num) === numeroCasa(f.numero) && chaveComplemento(resto.join(' ')) === comp;
     })?.motivo;
-    add({ id: `tirar-${f.id}`, tipo: 'tirar', familiaId: f.id, rotulo: rotuloApp(f), motivo: motivo ? `no SBCD: ${motivo}` : 'não veio no arquivo do SBCD' }, false);
+    // O mesmo endereço veio no arquivo com outras pessoas: a família deste cartão saiu (casa repetida).
+    const outra = motivo ? undefined : arq.casas.find((c) => normalizar(f.rua).includes(normalizar(c.ruaCurta || c.rua)) && numeroCasa(c.numero) === numeroCasa(f.numero) && complementoParecido(c.complemento, f.complemento));
+    const texto = motivo ? `no SBCD: ${motivo}`
+      : outra ? `no SBCD, este endereço está com outra família (${outra.moradores.map((p) => p.nome).join(', ') || 'sem moradores'}); quem morava aqui não está no arquivo`
+      : 'não veio no arquivo do SBCD';
+    add({ id: `tirar-${f.id}`, tipo: 'tirar', familiaId: f.id, rotulo: rotuloApp(f), motivo: texto }, false);
   }
   return r;
 }
@@ -385,7 +439,8 @@ export const NOMES_MUDANCA: Record<Mudanca['tipo'], string> = {
   casa: 'Casas novas',
   nascimento: 'Data de nascimento',
   sexo: 'Sexo a completar',
+  mudou: 'Saíram da casa (mudou-se)',
   obito: 'Óbito (dar baixa)',
   tirar: 'Casas do app que não vieram do SBCD',
 };
-export const ORDEM_MUDANCA: Mudanca['tipo'][] = ['prontuario', 'endereco', 'pessoa', 'casa', 'nascimento', 'sexo', 'obito', 'tirar'];
+export const ORDEM_MUDANCA: Mudanca['tipo'][] = ['prontuario', 'endereco', 'pessoa', 'mudou', 'casa', 'nascimento', 'sexo', 'obito', 'tirar'];

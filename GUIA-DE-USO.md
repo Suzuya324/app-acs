@@ -285,7 +285,9 @@ Nada é apagado: vale sempre a alteração mais recente. A tela inicial mostra
 - **Atualizar cadastro pelo SBCD (sem apagar nada):** Ajustes → **"Atualizar cadastro pelo SBCD"** →
   escolha o arquivo do cadastro que o Claude montou. O app mostra só as diferenças: prontuário novo,
   endereço que mudou, pessoa nova, casa nova (quem já estava em outra casa muda junto, com a ficha),
-  data de nascimento, óbito e casas que não vieram. As seguras já vêm marcadas; confira as outras e
+  quem saiu da casa (fica como "mudou-se"), data de nascimento, óbito e casas que não vieram. O app lê os
+  moradores de cada casa mesmo quando o endereço se repete: se no SBCD a casa está com outra família, quem
+  morava ali sai como "mudou-se" e a família nova entra no mesmo cartão (sem criar casa repetida). As seguras já vêm marcadas; confira as outras e
   toque em **Salvar**. As VDs e as fichas ficam. Não use "Importar minha área (TXT ou CSV)" para isso: ele apaga tudo.
 - **Trazer do Sistema de Visitas:** Ajustes → **"Trazer VDs e relatos do Sistema de Visitas"** →
   escolha o arquivo que o Claude montou (VDs, relatos, casos, condições, níveis e "voltar") →
