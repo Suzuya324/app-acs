@@ -165,3 +165,69 @@ describe('arquivo errado no lugar do backup', () => {
     await expect(lerBackup('nada', 'x')).rejects.toThrow(ArquivoInvalido);
   });
 });
+
+describe('fotos de documento (só neste aparelho)', () => {
+  const foto = (id: string) => ({
+    id, familiaId: 'f1', moradorId: 'm1', tipo: 'sus' as const, nota: '', criadaEm: '2026-12-16T10:00:00.000Z', bytes: 4, largura: 2, altura: 2,
+  });
+  const imagem = () => new TextEncoder().encode('FOTO-SECRETA-123');
+
+  it('guarda criptografada, lê de volta e nada fica legível', async () => {
+    const armaz = armazenamentoMemoria();
+    const c = new Cofre(armaz, IT);
+    await c.criar('482916', dados());
+    await c.guardarFoto(foto('a'), imagem());
+    expect(new TextDecoder().decode((await c.lerFoto('a'))!)).toBe('FOTO-SECRETA-123');
+    expect((await c.listarFotos()).map((f) => f.id)).toEqual(['a']);
+    const tudo = JSON.stringify([...armaz.bruto.values()], (_k, v) => (v instanceof Uint8Array ? new TextDecoder('latin1').decode(v) : v));
+    expect(tudo).not.toContain('FOTO-SECRETA');
+    expect(tudo).not.toContain('"familiaId"');
+  });
+
+  it('fica fora dos dados (backup e sincronização usam só os dados)', async () => {
+    const armaz = armazenamentoMemoria();
+    const c = new Cofre(armaz, IT);
+    await c.criar('482916', dados());
+    await c.guardarFoto(foto('a'), imagem());
+    c.trancar();
+    const lidos = await c.abrir('482916');
+    expect(JSON.stringify(lidos)).not.toContain('FOTO-SECRETA');
+    expect(Object.keys(lidos)).not.toContain('fotos');
+  });
+
+  it('trocar o PIN recriptografa as fotos: abrem com o PIN novo', async () => {
+    const armaz = armazenamentoMemoria();
+    const c = new Cofre(armaz, IT);
+    await c.criar('482916', dados());
+    await c.guardarFoto(foto('a'), imagem());
+    await c.trocarPin('739205', dados());
+    c.trancar();
+    await expect(c.abrir('482916')).rejects.toBeInstanceOf(PinErrado);
+    await c.abrir('739205');
+    expect(new TextDecoder().decode((await c.lerFoto('a'))!)).toBe('FOTO-SECRETA-123');
+    expect(await c.listarFotos()).toHaveLength(1);
+  });
+
+  it('apagar apaga de verdade (a imagem some do aparelho)', async () => {
+    const armaz = armazenamentoMemoria();
+    const c = new Cofre(armaz, IT);
+    await c.criar('482916', dados());
+    await c.guardarFoto(foto('a'), imagem());
+    await c.guardarFoto(foto('b'), imagem());
+    const resto = await c.apagarFotos(['a']);
+    expect(resto.map((f) => f.id)).toEqual(['b']);
+    expect(armaz.bruto.has('foto:a')).toBe(false);
+    expect(armaz.bruto.has('foto:b')).toBe(true);
+    expect(await c.lerFoto('a')).toBeNull();
+  });
+
+  it('com o cofre trancado não lê nem guarda foto', async () => {
+    const armaz = armazenamentoMemoria();
+    const c = new Cofre(armaz, IT);
+    await c.criar('482916', dados());
+    await c.guardarFoto(foto('a'), imagem());
+    c.trancar();
+    await expect(c.lerFoto('a')).rejects.toThrow();
+    await expect(c.guardarFoto(foto('b'), imagem())).rejects.toThrow();
+  });
+});

@@ -1,6 +1,7 @@
 // O "cofre": cria, abre (com o PIN) e grava os dados criptografados.
 import type { Armazenamento } from './armazenamento';
-import { bytesAleatorios, cifrar, decifrar, derivarChave, ITERACOES_PADRAO, type Cifrado } from './cripto';
+import { bytesAleatorios, cifrar, cifrarBytes, decifrar, decifrarBytes, derivarChave, ITERACOES_PADRAO, type Cifrado } from './cripto';
+import type { FotoDoc } from './fotos';
 import type { InfoDigital } from './digital';
 import type { ItemLixeira } from './lixeira';
 import type { Prioritario } from './prioritarios';
@@ -46,9 +47,11 @@ const chaveParte = (p: Parte) => `dados:${p}`;
  * Itens extras do aparelho (ex.: chave e senha da sincronização). Ficam criptografados com o PIN,
  * mas NÃO entram no backup nem na nuvem.
  */
-export type Extra = 'sinc';
-const EXTRAS: Extra[] = ['sinc'];
+export type Extra = 'sinc' | 'fotos';
+const EXTRAS: Extra[] = ['sinc', 'fotos'];
 const chaveExtra = (e: Extra) => `extra:${e}`;
+/** Cada foto de documento fica num item à parte (a lista delas fica no extra "fotos"). */
+const chaveFoto = (id: string) => `foto:${id}`;
 
 export class PinErrado extends Error {
   constructor() {
@@ -76,6 +79,14 @@ export class Cofre {
   async criar(pin: string, dados: Dados): Promise<void> {
     const extras: Partial<Record<Extra, unknown>> = {};
     if (this.chave) for (const e of EXTRAS) extras[e] = await this.lerExtra(e);
+    // Fotos de documento: lidas com a chave antiga para serem gravadas de novo com a nova (troca de PIN).
+    const fotos = new Map<string, Uint8Array>();
+    for (const f of (extras.fotos as FotoDoc[] | null) ?? []) {
+      const b = await this.lerFoto(f.id);
+      if (b) fotos.set(f.id, b);
+    }
+    const perdidas = ((extras.fotos as FotoDoc[] | null) ?? []).filter((f) => !fotos.has(f.id)).map((f) => chaveFoto(f.id));
+    if (extras.fotos) extras.fotos = (extras.fotos as FotoDoc[]).filter((f) => fotos.has(f.id));
     const sal = bytesAleatorios(16);
     const chave = await derivarChave(pin, sal, this.iteracoes);
     const info: InfoCofre = { versao: 1, sal, iteracoes: this.iteracoes, verificador: await cifrar(chave, VERIFICADOR) };
@@ -83,8 +94,53 @@ export class Cofre {
     const itens: Record<string, unknown> = { cofre: info, tentativas: { erros: 0, ultimoErro: 0 }, digital: null };
     for (const p of PARTES) itens[chaveParte(p)] = await cifrar(chave, dados[p] ?? (p === 'config' || p === 'rascunho' ? null : []));
     for (const e of EXTRAS) itens[chaveExtra(e)] = extras[e] == null ? null : await cifrar(chave, extras[e]);
-    await this.armaz.gravar(itens);
+    for (const [id, b] of fotos) itens[chaveFoto(id)] = await cifrarBytes(chave, b);
+    await this.armaz.gravar(itens, perdidas); // tudo de uma vez: ou troca a chave de tudo, ou de nada
     this.chave = chave;
+  }
+
+  // ---- Fotos de documento (só neste aparelho: fora do backup e da sincronização) ----
+
+  /** Lista das fotos guardadas (sem as imagens). */
+  async listarFotos(): Promise<FotoDoc[]> {
+    return (await this.lerExtra<FotoDoc[]>('fotos')) ?? [];
+  }
+
+  /** Guarda uma foto nova (imagem + lista) de uma vez só. */
+  async guardarFoto(foto: FotoDoc, bytes: Uint8Array): Promise<FotoDoc[]> {
+    if (!this.chave) throw new Error('Cofre trancado');
+    const lista = [...(await this.listarFotos()).filter((f) => f.id !== foto.id), foto];
+    await this.armaz.gravar({ [chaveFoto(foto.id)]: await cifrarBytes(this.chave, bytes), [chaveExtra('fotos')]: await cifrar(this.chave, lista) });
+    return lista;
+  }
+
+  /** A imagem de uma foto (ou null se não existir ou não abrir). */
+  async lerFoto(id: string): Promise<Uint8Array | null> {
+    if (!this.chave) throw new Error('Cofre trancado');
+    const c = await this.armaz.ler<Cifrado | null>(chaveFoto(id));
+    if (!c) return null;
+    try {
+      return await decifrarBytes(this.chave, c);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Muda o tipo, o morador ou a nota de uma foto (a imagem fica igual). */
+  async mudarFoto(id: string, mudanca: Partial<Pick<FotoDoc, 'tipo' | 'moradorId' | 'nota' | 'familiaId'>>): Promise<FotoDoc[]> {
+    if (!this.chave) throw new Error('Cofre trancado');
+    const lista = (await this.listarFotos()).map((f) => (f.id === id ? { ...f, ...mudanca } : f));
+    await this.gravarExtra('fotos', lista);
+    return lista;
+  }
+
+  /** Apaga fotos DE VERDADE (imagem e lista, de uma vez). Não vão para a lixeira. */
+  async apagarFotos(ids: string[]): Promise<FotoDoc[]> {
+    if (!this.chave) throw new Error('Cofre trancado');
+    const tirar = new Set(ids);
+    const lista = (await this.listarFotos()).filter((f) => !tirar.has(f.id));
+    await this.armaz.gravar({ [chaveExtra('fotos')]: await cifrar(this.chave, lista) }, ids.map(chaveFoto));
+    return lista;
   }
 
   /** Lê um item extra do aparelho (ou null). */
