@@ -4,6 +4,9 @@
   import MarcarRevisita from '../componentes/MarcarRevisita.svelte';
   import Prioridade from '../componentes/Prioridade.svelte';
   import Etiqueta from '../componentes/Etiqueta.svelte';
+  import FotosDocumento from '../componentes/FotosDocumento.svelte';
+  import { EDICAO_BASICA } from '../lib/edicao';
+  import { fotosDaFamilia } from '../lib/fotos';
   import { etiquetasParaMostrar } from '../lib/prioritarios';
   import { ultimaAnotacao } from '../lib/anotacoes';
   import { idadeTexto } from '../lib/dados-ficticios';
@@ -33,6 +36,7 @@
   const atuais = $derived(familia?.moradores.filter((m) => m.situacao === 'mora') ?? []);
   const antigos = $derived(familia?.moradores.filter((m) => m.situacao !== 'mora') ?? []);
   const historico = $derived(historicoDaFamilia(id));
+  const fotos = $derived(familia && !EDICAO_BASICA ? fotosDaFamilia(app.fotos, familia) : []);
   const prios = $derived(app.prioritarios.filter((p) => p.familiaId === id).sort((a, b) => a.nivel.localeCompare(b.nivel)));
   const casos = $derived(app.casos.filter((c) => c.familiaId === id).sort((a, b) => Number(!!a.resolvidoEm) - Number(!!b.resolvidoEm) || b.atualizadoEm.localeCompare(a.atualizadoEm)));
   let aberta = $state<string | null>(null);
@@ -245,6 +249,10 @@
       </details>
     {/if}
   </section>
+
+  {#if !EDICAO_BASICA}
+    <FotosDocumento {familia} {fotos} />
+  {/if}
 
   <section class="cartao">
     <h2>Visitas ({visitas.length})</h2>

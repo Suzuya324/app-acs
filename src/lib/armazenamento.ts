@@ -5,8 +5,8 @@ import { NOME_BANCO } from './edicao';
 
 export interface Armazenamento {
   ler<T>(chave: string): Promise<T | undefined>;
-  /** Grava várias chaves de uma vez: ou grava todas, ou nenhuma. */
-  gravar(itens: Record<string, unknown>): Promise<void>;
+  /** Grava várias chaves (e apaga as de `apagar`) de uma vez: ou faz tudo, ou nada. */
+  gravar(itens: Record<string, unknown>, apagar?: string[]): Promise<void>;
   apagarTudo(): Promise<void>;
 }
 
@@ -36,11 +36,12 @@ export function armazenamentoIndexedDB(): Armazenamento {
       const db = await abrir();
       return pedido<T | undefined>(db.transaction(TABELA).objectStore(TABELA).get(chave));
     },
-    async gravar(itens) {
+    async gravar(itens, apagar = []) {
       const db = await abrir();
       const tx = db.transaction(TABELA, 'readwrite');
       const t = tx.objectStore(TABELA);
       for (const [k, v] of Object.entries(itens)) t.put(v, k);
+      for (const k of apagar) t.delete(k);
       await new Promise<void>((ok, erro) => {
         tx.oncomplete = () => ok();
         tx.onerror = () => erro(tx.error);
@@ -67,8 +68,9 @@ export function armazenamentoMemoria(): Armazenamento & { bruto: Map<string, unk
     async ler<T>(chave: string) {
       return structuredClone(bruto.get(chave)) as T | undefined;
     },
-    async gravar(itens) {
+    async gravar(itens, apagar = []) {
       for (const [k, v] of Object.entries(itens)) bruto.set(k, structuredClone(v));
+      for (const k of apagar) bruto.delete(k);
     },
     async apagarTudo() {
       bruto.clear();

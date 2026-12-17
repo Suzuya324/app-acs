@@ -37,6 +37,18 @@ export async function cifrar(chave: CryptoKey, valor: unknown): Promise<Cifrado>
   return { iv, dados };
 }
 
+/** Cifra bytes direto (ex.: foto), sem passar por texto: não incha o tamanho. */
+export async function cifrarBytes(chave: CryptoKey, bytes: Uint8Array): Promise<Cifrado> {
+  const iv = bytesAleatorios(12);
+  const dados = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv as BufferSource }, chave, bytes as BufferSource));
+  return { iv, dados };
+}
+
+/** Lança erro se a chave estiver errada ou os bytes tiverem sido alterados. */
+export async function decifrarBytes(chave: CryptoKey, c: Cifrado): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: c.iv as BufferSource }, chave, c.dados as BufferSource));
+}
+
 /** Lança erro se a chave estiver errada ou os dados tiverem sido alterados. */
 export async function decifrar<T>(chave: CryptoKey, c: Cifrado): Promise<T> {
   const texto = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: c.iv as BufferSource }, chave, c.dados as BufferSource);

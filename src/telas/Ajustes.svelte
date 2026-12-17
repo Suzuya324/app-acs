@@ -9,6 +9,7 @@
   import { diferencaDias, formatarData, formatarDataLonga, hojeISO } from '../lib/datas';
   import {
     apagarTudo,
+    apagarFotosDoc,
     sincronizarAntesDeApagar,
     app,
     cofre,
@@ -22,6 +23,7 @@
     trocarPin,
   } from '../lib/estado.svelte';
   import { ir } from '../lib/rotas.svelte';
+  import { espacoTotal, fotosSemCasa, textoTamanho, tituloFoto } from '../lib/fotos';
   import { FRASES_PADRAO, lerFrasesProprias } from '../lib/frases-prontas';
   import Sincronizacao from '../componentes/Sincronizacao.svelte';
   import AjusteDigital from '../componentes/AjusteDigital.svelte';
@@ -201,6 +203,16 @@
     app.config.versaoBasica = basica || undefined;
     await salvarConfig();
     mostrarAviso(basica ? 'Versão básica ✓ Só o essencial na tela.' : 'Versão completa ✓ Todas as funções à mostra.');
+  }
+
+  // Fotos de documento (só neste aparelho)
+  const fotosSoltas = $derived(fotosSemCasa(app.fotos, app.familias));
+  let confirmaFotos = $state('');
+  async function apagarFotos(ids: string[], texto: string) {
+    if (!confirm(texto)) return;
+    await apagarFotosDoc(ids);
+    confirmaFotos = '';
+    mostrarAviso('Fotos apagadas');
   }
 </script>
 
@@ -485,6 +497,46 @@
   </details>
 </section>
 
+{#if !EDICAO_BASICA}
+  <!-- FOTOS DE DOCUMENTO -->
+  <section class="cartao">
+    <h2>Fotos de documento</h2>
+    <p>
+      {app.fotos.length === 0 ? 'Nenhuma foto guardada.' : `${app.fotos.length} ${app.fotos.length === 1 ? 'foto' : 'fotos'}, ocupando ${textoTamanho(espacoTotal(app.fotos))} neste aparelho.`}
+    </p>
+    <p class="suave pequeno">
+      Para guardar uma foto, abra a ficha da casa → <em>Documentos</em>. As fotos ficam <strong>só neste aparelho</strong>, trancadas pelo PIN:
+      não entram no backup nem vão para os outros aparelhos. Se perder o celular ou apagar o app, elas somem.
+    </p>
+    {#if fotosSoltas.length}
+      <details>
+        <summary>Fotos que não estão em nenhuma ficha ({fotosSoltas.length})</summary>
+        <p class="suave pequeno">A casa foi para a lixeira ou saiu da área. Restaurando a casa, a foto volta para a ficha.</p>
+        <ul class="lista">
+          {#each fotosSoltas as f (f.id)}
+            <li class="rua">
+              <span>{tituloFoto(f)} <span class="suave pequeno">({formatarData(f.criadaEm.slice(0, 10))})</span></span>
+              <button class="botao perigo secundario pequeno" onclick={() => apagarFotos([f.id], 'Apagar esta foto de verdade?')}>Apagar</button>
+            </li>
+          {/each}
+        </ul>
+      </details>
+    {/if}
+    {#if app.fotos.length}
+      <details>
+        <summary>Apagar todas as fotos de documento</summary>
+        <p>Apaga as {app.fotos.length} fotos deste aparelho, de verdade. <strong>Não tem volta.</strong></p>
+        <label class="campo"><span>Digite APAGAR para confirmar</span><input type="text" bind:value={confirmaFotos} autocapitalize="characters" /></label>
+        <button
+          class="botao perigo largo"
+          disabled={confirmaFotos.trim().toUpperCase() !== 'APAGAR'}
+          onclick={() => apagarFotos(app.fotos.map((f) => f.id), `Apagar as ${app.fotos.length} fotos de documento?`)}>Apagar todas as fotos</button
+        >
+      </details>
+    {/if}
+  </section>
+{/if}
+
 <!-- ARMAZENAMENTO -->
 <section class="cartao">
   <h2>Proteção dos dados no celular</h2>
@@ -512,6 +564,7 @@
     {:else}
       <p class="suave pequeno">Antes de apagar, o app manda tudo para a nuvem e confere. Os seus outros aparelhos continuam com tudo.</p>
     {/if}
+    {#if app.fotos.length}<p class="alerta">As {app.fotos.length} fotos de documento ficam só neste aparelho: elas também são apagadas.</p>{/if}
     {#if app.rascunho}<p class="alerta">Tem uma VD pela metade: termine ou descarte antes (ela não vai para a nuvem).</p>{/if}
     <label class="campo"><span>Digite APAGAR para confirmar</span><input type="text" bind:value={confirmaApagar} autocapitalize="characters" /></label>
     {#if apagarFalhou}

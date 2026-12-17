@@ -435,6 +435,12 @@ Ipê 15: família bem, orientei sobre a dengue." O app separa por casa e mostra 
   cadastrada no celular** abre o app, e em alguns celulares a **senha da tela** também serve. Se outra pessoa
   usa o seu celular, deixe desligado. Ao trocar o PIN, a digital desliga. Só aparece em celulares e navegadores
   que têm o recurso (Chrome no Android recente, Safari no iPhone recente).
+- **Foto de documento (cartão do SUS, receita…):** ficha da casa → **Documentos** → **📷 Guardar foto de
+  documento** → escolha o documento e de quem é → **Tirar foto**. A foto é diminuída, trancada pelo PIN e fica
+  **só neste aparelho**: não entra no backup nem vai para os outros aparelhos (se perder o celular ou apagar o
+  app, ela some). Para ver, toque em **Ver**; **Apagar foto** apaga de verdade (não vai para a lixeira).
+  Peça a autorização do paciente antes. Em alguns celulares a câmera também salva uma cópia na **galeria**:
+  essa o app não tranca, então apague de lá. Total e "apagar todas" ficam em Ajustes → **Fotos de documento**.
 - **Não** use o app em computador da unidade ou compartilhado.
 - **Não** mande dados de pacientes (nomes, listas, prints) para ninguém, nem para o Claude, nem
   para o GitHub.

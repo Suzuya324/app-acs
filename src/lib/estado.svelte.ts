@@ -37,6 +37,7 @@ import { ORIGEM_TECNICA } from './tecnica';
 import { acharMesmaPessoa, etiquetaDoGrupo, gruposDasEtiquetas, idPrioritario, infoEtiqueta, juntarRepetidos, ligar, separarCoracao, type Prioritario, type PreviaPrioritarios } from './prioritarios';
 import { abrirSinc, ChavesSinc, cifrarSinc, criarArquivoConexao, ErroGitHub, GitHub, lerArquivoConexao, limparRepo, mesmoConteudo, type ConfigSinc } from './sinc';
 import { novoId } from './ids';
+import { reduzirFoto, type FotoDoc, type TipoDocumento } from './fotos';
 import type { PontoGps, Alteracao, Caso, Config, Familia, Grupo, Morador, RascunhoVD, Revisita, SinaisVitais, Visita } from './tipos';
 
 export type Fase = 'carregando' | 'configurar' | 'trancado' | 'aberto' | 'erro';
@@ -59,6 +60,8 @@ export const app = $state({
   casos: [] as Caso[],
   /** Pacientes prioritários. */
   prioritarios: [] as Prioritario[],
+  /** Fotos de documento (só a lista; as imagens são lidas uma a uma, só quando mostradas). Só neste aparelho. */
+  fotos: [] as FotoDoc[],
   /** Há uma ação que ainda pode ser desfeita (o aviso mostra o botão "Desfazer"). */
   desfazer: null as { descricao: string; ate: number } | null,
   aviso: '' as string,
@@ -214,6 +217,7 @@ export async function criarCofre(pin: string, config: Config, origem: 'exemplo' 
   }
   await cofre.criar(pin, dados);
   carregar(dados);
+  await carregarFotos();
   app.fase = 'aberto';
   marcarSessao(true);
   await pedirPersistencia();
@@ -234,6 +238,7 @@ export async function desbloquear(pin: string): Promise<ResultadoDesbloqueio> {
   if (antes.segundos > 0) return { ok: false, esperar: antes.segundos, erros: antes.erros };
   try {
     carregar(await cofre.abrir(pin));
+    await carregarFotos();
     app.fase = 'aberto';
     app.ultimoBloqueio = null;
     marcarSessao(true);
@@ -279,6 +284,7 @@ export async function trancar(motivo: MotivoBloqueio = 'cadeado', minutos?: numb
   app.lixeira = [];
   app.casos = [];
   app.prioritarios = [];
+  app.fotos = [];
   ultimaAcao = null;
   app.desfazer = null;
   app.busca = '';
@@ -368,6 +374,7 @@ export async function apagarTudo() {
   app.lixeira = [];
   app.casos = [];
   app.prioritarios = [];
+  app.fotos = [];
   ultimaAcao = null;
   app.desfazer = null;
   app.config = structuredClone(CONFIG_PADRAO);
@@ -962,6 +969,7 @@ export const atualizarCadastroSbcd = (cmp: Comparacao, escolhidas: Set<string>) 
     if (juntar.length) {
       const r = juntarCasasRepetidas(dadosAtuais(), juntar, { outraFamilia: true });
       aplicar(r.dados);
+      await fotosSeguemOCartao(juntar);
       app.historico = r.dados.historico;
       app.config = r.dados.config;
     }
@@ -985,6 +993,7 @@ export const juntarRepetidas = (grupos: GrupoRepetido[]) =>
   comDesfazer('Juntar casas repetidas', async () => {
     const r = juntarCasasRepetidas(dadosAtuais(), grupos);
     aplicar(r.dados);
+    await fotosSeguemOCartao(grupos);
     app.historico = r.dados.historico;
     app.config = r.dados.config;
     app.historico.push(
@@ -1511,11 +1520,79 @@ export function instalarBloqueioAutomatico() {
       void gravarRascunhoAgora?.(); // saiu do app: guarda a VD pela metade na hora
     } else if (saiuEm !== null) {
       const fora = Date.now() - saiuEm;
+      // Saiu para tirar a foto de um documento: a câmera ganha um pouco mais de tempo (só desta vez).
+      const pelaCamera = cameraAbertaEm !== null && saiuEm - cameraAbertaEm < 15_000;
+      cameraAbertaEm = null;
       saiuEm = null;
-      if (fora > app.config.minutosFora * 60_000) void trancar('fora', Math.max(1, Math.round(fora / 60_000)));
+      const limite = pelaCamera ? Math.max(app.config.minutosFora, MINUTOS_CAMERA) : app.config.minutosFora;
+      if (fora > limite * 60_000) void trancar('fora', Math.max(1, Math.round(fora / 60_000)));
       else marcarUso();
     }
   });
+}
+
+// ---------------- Fotos de documento (só neste aparelho) ----------------
+
+/** Tempo fora do app que a câmera pode levar sem trancar (se o bloqueio ao sair for menor). */
+export const MINUTOS_CAMERA = 3;
+let cameraAbertaEm: number | null = null;
+
+/** Chamado ao tocar em "Tirar foto": a volta da câmera não tranca o app antes de 3 minutos. */
+export function abrindoCamera() {
+  cameraAbertaEm = Date.now();
+}
+
+async function carregarFotos() {
+  try {
+    app.fotos = EDICAO_BASICA ? [] : await cofre.listarFotos();
+  } catch {
+    app.fotos = [];
+  }
+}
+
+/** Diminui, criptografa e guarda a foto de um documento. */
+export async function guardarFotoDoc(familiaId: string, arquivo: Blob, tipo: TipoDocumento, moradorId = '', nota = ''): Promise<FotoDoc> {
+  if (EDICAO_BASICA) throw new Error('Fotos de documento não existem nesta versão.');
+  const r = await reduzirFoto(arquivo);
+  const foto: FotoDoc = {
+    id: novoId(),
+    familiaId,
+    moradorId,
+    tipo,
+    nota: nota.trim(),
+    criadaEm: new Date().toISOString(),
+    bytes: r.bytes.length,
+    largura: r.largura,
+    altura: r.altura,
+  };
+  app.fotos = await cofre.guardarFoto(foto, r.bytes);
+  r.bytes.fill(0);
+  return foto;
+}
+
+/** A imagem de uma foto (só na memória, enquanto o app está aberto), ou null. */
+export async function lerFotoDoc(id: string): Promise<Uint8Array | null> {
+  if (app.fase !== 'aberto') return null;
+  return cofre.lerFoto(id);
+}
+
+export async function mudarFotoDoc(id: string, mudanca: Partial<Pick<FotoDoc, 'tipo' | 'moradorId' | 'nota' | 'familiaId'>>) {
+  app.fotos = await cofre.mudarFoto(id, mudanca);
+}
+
+/** Cartões juntados: as fotos de documento do cartão que saiu passam para o que fica. */
+async function fotosSeguemOCartao(grupos: { manter: { id: string }; juntar: { id: string }[] }[]) {
+  for (const g of grupos) {
+    for (const j of g.juntar) {
+      for (const f of app.fotos.filter((x) => x.familiaId === j.id)) await mudarFotoDoc(f.id, { familiaId: g.manter.id });
+    }
+  }
+}
+
+/** Apaga de verdade (não vai para a lixeira nem dá para desfazer). */
+export async function apagarFotosDoc(ids: string[]) {
+  if (!ids.length) return;
+  app.fotos = await cofre.apagarFotos(ids);
 }
 
 // ---------------- Textos ----------------

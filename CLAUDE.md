@@ -59,6 +59,11 @@ O app guarda nomes, endereços e informações de saúde de pacientes (dados pro
   das ruas por baixo do mapa vem do OpenStreetMap (só imagens, `img-src https://tile.openstreetmap.org`), também
   **desligado por padrão**: quando ligado, o site só fica sabendo a região que está na tela; nenhum nome, endereço
   ou dado de paciente sai do aparelho. Mostrar o crédito "© colaboradores do OpenStreetMap".
+- **Decisão do usuário (16/12/2026): fotos de documento (cartão do SUS, receita…) ficam SÓ NO APARELHO.** Cada
+  foto é diminuída (lado maior 1600 px, JPEG), criptografada com a chave do PIN e gravada num item à parte
+  (`foto:<id>`; a lista fica no extra `fotos`, ver `src/lib/fotos.ts` e `src/lib/cofre.ts`). **Não entram no
+  backup nem na sincronização.** Apagar apaga de verdade (sem lixeira). Só na edição completa. Trocar o PIN
+  recriptografa as fotos junto. Ao abrir a câmera, a volta ao app tem até 3 minutos antes de trancar.
 - **Nunca colocar dados reais de pacientes no repositório**: nem no código, nem em testes, nem em
   exemplos, commits, issues ou prints. O repositório pode ser público (GitHub Pages gratuito exige isso).
   Usar sempre nomes e endereços **fictícios**. Colocar `*.csv` no `.gitignore` (exceto a pasta de
