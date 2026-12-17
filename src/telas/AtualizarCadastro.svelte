@@ -56,6 +56,8 @@
     marcadas = s;
   }
 
+  /** Quantas VDs o cartão antigo tem (vão para o cartão que fica, se juntar). */
+  const vdsDe = (familiaId: string) => app.visitas.filter((v) => v.familiaId === familiaId).length;
   const nasc = (iso: string) => (iso ? formatarData(iso) : 'vazio');
   const nomes = (l: { nome: string }[]) => l.map((m) => m.nome).join(', ');
 
@@ -129,6 +131,8 @@
         <summary><strong>{NOMES_MUDANCA[g.tipo]}</strong> <span class="suave">({n} de {g.itens.length} marcadas)</span></summary>
         {#if g.tipo === 'tirar'}
           <p class="suave pequeno">Estão no app, mas não vieram do SBCD. Só marque se a casa não é mesmo da sua área: ela vai para a Lixeira (dá para restaurar).</p>
+        {:else if g.tipo === 'juntar'}
+          <p class="suave pequeno">No SBCD, o endereço está com outra família, e sobrou no app o cartão da família antiga. Ao salvar, o cartão antigo é juntado ao cartão atual da casa: as VDs, os casos e o histórico ficam na casa, e quem morava fica como "mudou-se" (com a data de hoje). Nada vai para a Lixeira. Complemento só parecido vem desmarcado.</p>
         {:else if g.tipo === 'mudou'}
           <p class="suave pequeno">Moram na casa no app, mas não estão nela no SBCD nem em outra casa da área. Ao salvar, ficam como "mudou-se" (com a data de hoje) e continuam na ficha, no histórico. Vêm marcadas quando a família toda saiu ou quando a pessoa já era do SBCD.</p>
         {:else if g.tipo === 'obito'}
@@ -167,6 +171,12 @@
                     <strong>{m.nome}</strong> <span class="suave pequeno">({m.rotulo})</span>: marcar como mudou-se<br /><span class="suave pequeno">{m.motivo}</span>
                   {:else if m.tipo === 'obito'}
                     <strong>{m.nome}</strong> <span class="suave pequeno">({m.rotulo})</span>: marcar como faleceu
+                  {:else if m.tipo === 'juntar'}
+                    {@const vds = vdsDe(m.familiaId)}
+                    <strong>{m.rotulo}</strong> → juntar em <strong>{m.para}</strong><br />
+                    <span class="suave pequeno">{m.motivo}</span><br />
+                    <span class="pequeno">{vds ? `${vds} ${vds === 1 ? 'VD passa' : 'VDs passam'} para o cartão da casa.` : 'Sem VDs no app.'}{m.saem.length ? ` Ficam como "mudou-se": ${m.saem.join(', ')}.` : ''}</span>
+                    {#if m.casaNova && !marcadas.has(m.casaNova)}<br /><span class="aviso-p pequeno">Depende da casa nova {m.para}, que está desmarcada: sem ela, o cartão antigo fica como está.</span>{/if}
                   {:else if m.tipo === 'tirar'}
                     <strong>{m.rotulo}</strong><br /><span class="suave pequeno">{m.motivo}</span>
                   {/if}

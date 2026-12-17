@@ -235,8 +235,23 @@ function completar<T extends object>(fica: T, vem: T, campos: (keyof T)[]) {
   }
 }
 
+/** Como juntar. O padrão é o de "Casas repetidas" (a mesma família em dois cartões). */
+export interface OpcoesJuntar {
+  /**
+   * O cartão que sai é de OUTRA família (a que se mudou do endereço). Só vão para o que fica as pessoas, as VDs,
+   * o histórico e o que é da casa (colmeia, bairro, GPS, ponto de referência); o código do SBCD, o prontuário, as
+   * observações e o recado de atenção da família antiga não passam. Também não procura pessoas repetidas nos
+   * outros cartões.
+   */
+  outraFamilia?: boolean;
+}
+
 /** Junta os grupos escolhidos. Devolve os dados novos e quantos cartões saíram. */
-export function juntarCasasRepetidas(dados: Dados, grupos: GrupoRepetido[]): { dados: Dados; cartoesJuntados: number; pessoasPassadas: number; pessoasRepetidas: number } {
+export function juntarCasasRepetidas(
+  dados: Dados,
+  grupos: { manter: { id: string }; juntar: { id: string }[] }[],
+  opcoes: OpcoesJuntar = {},
+): { dados: Dados; cartoesJuntados: number; pessoasPassadas: number; pessoasRepetidas: number } {
   const mapa = new Map<string, string>();
   const sair = new Set<string>();
   let pessoas = 0;
@@ -250,14 +265,19 @@ export function juntarCasasRepetidas(dados: Dados, grupos: GrupoRepetido[]): { d
       if (!vem || vem.id === fica.id) continue;
       mapa.set(vem.id, fica.id);
       sair.add(vem.id);
-      // O cartão que veio do SBCD traz o código e o prontuário mais novos.
-      if (!fica.codSbcd && vem.codSbcd) {
-        fica.codSbcd = vem.codSbcd;
-        if (vem.prontuario?.trim()) fica.prontuario = vem.prontuario;
+      if (opcoes.outraFamilia) {
+        completar(fica, vem, ['colmeia', 'local', 'bairro', 'referencia'] as (keyof Familia)[]);
+      } else {
+        // O cartão que veio do SBCD traz o código e o prontuário mais novos.
+        if (!fica.codSbcd && vem.codSbcd) {
+          fica.codSbcd = vem.codSbcd;
+          if (vem.prontuario?.trim()) fica.prontuario = vem.prontuario;
+        }
+        completar(fica, vem, ['prontuario', 'codSbcd', 'colmeia', 'obs', 'atencao', 'local', 'bairro', 'nivel'] as (keyof Familia)[]);
       }
-      completar(fica, vem, ['prontuario', 'codSbcd', 'colmeia', 'obs', 'atencao', 'local', 'bairro', 'nivel'] as (keyof Familia)[]);
       if (vem.relatosAnteriores?.length) fica.relatosAnteriores = [...(fica.relatosAnteriores ?? []), ...vem.relatosAnteriores];
-      const par = parear(fica.moradores, vem.moradores);
+      // Outra família: ninguém é "a mesma pessoa" de quem mora no que fica (só passa para ele).
+      const par = opcoes.outraFamilia ? new Map<Morador, Morador>() : parear(fica.moradores, vem.moradores);
       for (const m of vem.moradores) {
         const igual = par.get(m);
         if (igual) {
@@ -276,7 +296,7 @@ export function juntarCasasRepetidas(dados: Dados, grupos: GrupoRepetido[]): { d
   const resto = familias.filter((f) => !sair.has(f.id));
   // A mesma pessoa duas vezes no mesmo cartão: fica uma só (a primeira), com o que faltava completado.
   let pessoasRepetidas = 0;
-  for (const f of resto) {
+  for (const f of opcoes.outraFamilia ? [] : resto) {
     const sai = new Set<Morador>();
     for (const [igual, m] of repetidasNoCartao(f)) {
       sai.add(m);
