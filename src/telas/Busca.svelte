@@ -8,7 +8,7 @@
   import { formatarData, hojeISO } from '../lib/datas';
   import { app, enderecoCurto, responsavel } from '../lib/estado.svelte';
   import { NOMES_GRUPO, NOMES_SITUACAO_CASA, NOMES_SITUACAO_MORADOR } from '../lib/rotulos';
-  import { ir } from '../lib/rotas.svelte';
+  import { ir, rota } from '../lib/rotas.svelte';
 
   let campo: HTMLInputElement;
   onMount(() => {
@@ -45,7 +45,13 @@
   const MOTIVO: Record<string, string> = { telefone: 'pelo telefone', referencia: 'pelo ponto de referência', nascimento: 'pela data de nascimento', prontuario: 'pelo prontuário' };
 </script>
 
-<h1>Buscar família</h1>
+{#if rota.tela === 'busca' && rota.id === 'vd'}
+  <!-- Veio do atalho "Nova VD" no ícone do app. -->
+  <h1>Nova visita</h1>
+  <p class="suave">Ache a casa e toque nela para registrar a VD.</p>
+{:else}
+  <h1>Buscar família</h1>
+{/if}
 
 <div class="caixa-busca">
   <Icone nome="busca" />

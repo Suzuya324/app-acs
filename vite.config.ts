@@ -2,6 +2,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
+import { atalhosDoIcone } from './src/lib/atalhos';
 
 // Regra de segurança (CSP): o app só pode carregar coisas dele mesmo e
 // NÃO pode se conectar a nenhum outro endereço da internet, exceto a API do GitHub
@@ -67,6 +68,8 @@ export default defineConfig(({ mode }) => {
           { src: 'icone-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icone-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Segurar o ícone (Android) ou botão direito no ícone (computador): Nova VD, Buscar e Fila do Fast.
+        shortcuts: atalhosDoIcone(),
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
